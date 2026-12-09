@@ -35,11 +35,15 @@ You need [Node.js](https://nodejs.org) 22 or newer, and the Expo Go app on your 
 
 ```bash
 npm install
-npx expo start
+npm start
 ```
 
 Scan the QR code with the camera (iPhone) or with Expo Go (Android). The phone and the laptop must be
 on the same Wi-Fi.
+
+`npm start` runs `expo start --go`. The `--go` matters: the project also contains the
+development-build tools, and without it Expo would make a QR code for a development build, which
+Expo Go can't open. (If you have the development build installed, use `npm run start:dev`.)
 
 The app talks to the server at the address in `.env` (`EXPO_PUBLIC_API_URL`). Copy `.env.example`
 to `.env` if it's missing. That address isn't secret.

@@ -50,6 +50,9 @@ npx expo run:android
 
 The first build takes 10 to 20 minutes (it downloads a lot), later builds are much faster.
 `JAVA_HOME` is set only for that terminal on purpose, so your other Java programs keep using Java 21.
+`run:android` also starts the development server. Later, to just start the server for the
+development build that's already installed, use `npm run start:dev` (plain `npm start` is for
+Expo Go).
 
 For a build without the development server (closer to what teammates get):
 `npx expo run:android --variant release`. That builds for every kind of phone processor, so it takes

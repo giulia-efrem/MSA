@@ -375,3 +375,12 @@ Two new tests in `src/__tests__/alarm-service.test.ts` cover this.
   `app.json`. It also copied some settings that plugins already add (permissions, an empty
   iPhone `infoPlist`, a router option) into `app.json`; I removed those copies so the plugins
   stay the only source (a fixed permission list in `app.json` could hide later plugin changes).
+
+## 2026-12-09 · Expo Go stays the default for `npm start`
+
+Found while checking "Expo Go must still work on iPhone": because `expo-dev-client` is now
+installed (for the development build), plain `expo start` makes a QR code for a *development
+build* instead of Expo Go (checked in the Expo CLI's code: it switches automatically when it sees
+`expo-dev-client` in `package.json`). An iPhone scanning that QR code couldn't open the app.
+Fix: the `start`, `android` and `ios` scripts now pass `--go`, and `npm run start:dev` starts the
+server for the development build. `README.md` and `docs/ANDROID_TESTING.md` say which to use.
