@@ -52,7 +52,21 @@ The first build takes 10 to 20 minutes (it downloads a lot), later builds are mu
 `JAVA_HOME` is set only for that terminal on purpose, so your other Java programs keep using Java 21.
 
 For a build without the development server (closer to what teammates get):
-`npx expo run:android --variant release`.
+`npx expo run:android --variant release`. That builds for every kind of phone processor, so it takes
+longer. For the emulator only, this is quicker (from the `android` folder that the first build made):
+
+```powershell
+cd android
+.\gradlew app:assembleRelease "-PreactNativeArchitectures=x86_64"
+adb install -r app\build\outputs\apk\release\app-release.apk
+```
+
+**If a build fails with `ninja: error: mkdir(...): No such file or directory`:** that's Windows'
+260-character limit on file paths. Long paths are switched on in Windows, but the `ninja.exe` that
+comes with CMake 3.22.1 in the Android SDK is too old to use them. It was replaced with ninja 1.12.1
+(from github.com/ninja-build/ninja/releases) in
+`C:\Users\Giulia\AppData\Local\Android\Sdk\cmake\3.22.1\bin\` (the old one is saved next to it as
+`ninja-1.10.2-original.exe`). If the SDK's CMake is ever reinstalled, do that swap again.
 
 ## Useful emulator tricks
 

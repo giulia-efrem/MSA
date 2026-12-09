@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import * as Location from "expo-location"
 import { router } from "expo-router"
-import { useEffect, useState, type ComponentProps } from "react"
+import { useEffect, useRef, useState, type ComponentProps } from "react"
 import { AppState, ScrollView, StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
@@ -16,6 +16,7 @@ import {
   permissionProblems,
   requestAlarmPermissions,
 } from "@/lib/alarm-service"
+import { lookUpCoordsAgain } from "@/lib/location"
 import { useSettings } from "@/lib/settings"
 import { TASKS } from "@/lib/tasks"
 
@@ -109,6 +110,8 @@ function Permissions() {
   const [alarms, setAlarms] = useState<Status>("unknown")
   const [problem, setProblem] = useState<ReturnType<typeof permissionProblems>[number] | null>(null)
   const [location, setLocation] = useState<Status>("unknown")
+  // Until the app has asked once, a missing permission isn't a problem yet: it just needs "Allow".
+  const asked = useRef(false)
 
   // Read the current state, and again when coming back from Android's settings.
   useEffect(() => {
@@ -116,7 +119,7 @@ function Permissions() {
       const state = await getAlarmPermissionState()
       if (state) {
         const problems = permissionProblems(state)
-        setAlarms(problems.length === 0 ? "allowed" : "missing")
+        setAlarms(problems.length === 0 ? "allowed" : asked.current ? "missing" : "unknown")
         setProblem(problems[0] ?? null)
       }
       const { granted } = await Location.getForegroundPermissionsAsync()
@@ -134,6 +137,7 @@ function Permissions() {
       await openPermissionSettings(problem)
       return
     }
+    asked.current = true
     const state = await requestAlarmPermissions()
     const problems = permissionProblems(state)
     setAlarms(problems.length === 0 ? "allowed" : "missing")
@@ -142,6 +146,7 @@ function Permissions() {
 
   async function allowLocation() {
     const { granted } = await Location.requestForegroundPermissionsAsync()
+    if (granted) lookUpCoordsAgain()
     setLocation(granted ? "allowed" : "missing")
   }
 

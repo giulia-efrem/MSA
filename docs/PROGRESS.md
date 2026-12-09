@@ -173,3 +173,70 @@ What changed, file by file:
   "no setState directly in an effect" made me move the "alarm comes back" check into the
   1-second timer), `server: npm run typecheck` passes.
 
+
+## 2026-12-09 · Server tests (plan section 7, done early because Phase 1 changed the server)
+
+- `server/src/index.ts` was split: the routes now live in `server/src/app.ts` as `createApp()`,
+  and `index.ts` only loads `.env`, connects to the database and starts listening. That way the tests
+  can start the server in memory without a real database or a real port. The `.env` loading moved
+  into `loadEnvFile()` in `server/src/db.ts`; the database address is read only when connecting.
+  (I never opened or printed `server/.env`.)
+- `server/test/api.test.ts` and `server/test/stats.test.ts`: 22 tests with Node's own test runner,
+  `supertest` (sends requests to the app) and `mongodb-memory-server` (a throwaway MongoDB that
+  lives in memory during the test). They cover registering a phone, wrong or missing keys, saving
+  and updating wake-ups, invalid data being refused, the new `wakeCheck` field, the stats and
+  "Delete my data". Run them with `npm test` in `server/`.
+- `npm audit` in `server/` reports one "high" item: two advisories for mongoose 9.12.1, about
+  `sanitizeFilter` and `sanitizeProjection` being bypassable. **Not run:** `npm audit fix` (the plan
+  forbids it in any form). **Why it doesn't affect us:** our server never builds a database filter
+  or projection from what a phone sends. Every filter uses the `deviceId` that the server itself
+  found from the key, and the only `select` is a fixed text in our code. If the team wants the
+  warning gone, `npm install mongoose@9.13.3` in `server/` is the fix, then `npm test`.
+- `tsconfig.json` and `eslint.config.js` now skip `server/` (it has its own checks) and the
+  generated `android/` and `ios/` folders, so `npx tsc --noEmit` and `npx expo lint` only look at
+  the app.
+
+## 2026-12-09 · Phase 1, step 4.10: building the app on Windows
+
+- The first release build stopped with
+  `ninja: error: mkdir(CMakeFiles/reanimated.dir/C_/Users/.../rnreanimated): No such file or directory`.
+  Cause: the native parts are built in folders with very long paths. Windows' long-path setting was
+  already on, but the `ninja.exe` that comes with CMake 3.22.1 in the Android SDK (ninja 1.10.2) is
+  too old to use it. **Fix:** replaced it with ninja 1.12.1 from the official GitHub release, and
+  kept the old one next to it as `ninja-1.10.2-original.exe`. The build then worked. This is
+  written in `docs/ANDROID_TESTING.md` in case the SDK is ever reinstalled.
+- `npx expo run:android --variant release` builds for all four phone processor types. For the
+  emulator alone `gradlew app:assembleRelease -PreactNativeArchitectures=x86_64` (in `android/`) is
+  much quicker; also in `docs/ANDROID_TESTING.md`. The release APK is signed with the debug key,
+  which is fine for testing (the EAS build signs it properly).
+
+## 2026-12-09 · Phase 1, step 4.10: tests on the emulator (Pixel 8, Android 15)
+
+All on the release build, with real `adb` commands. To close the app I used `am kill` (what
+Android does to a background app), never `force-stop` (that also cancels all alarms, which a real
+phone never does). The screen was turned off with the power key.
+
+| What I tested | Result |
+| --- | --- |
+| Alarm is really scheduled | `dumpsys alarm` lists exact `RTC_WAKEUP` alarms for the app, allowed by `policy_permission` (that's `USE_EXACT_ALARM`). |
+| "Test wake-up" with the app killed and the screen off | Rang on the second. The screen turned on and Android's full-screen ringing page showed "Time to get up / Task: Math" with only a "Start the task" button (no stop, no snooze). The alarm sound played as an *alarm* (`USAGE_ALARM`). |
+| "Start the task" | Opened the app straight on the task. The ring went quiet while I was solving. |
+| Stop interacting for longer than the hold | After 30 s with no answer the alarm rang again and the app said "You stopped, so the alarm is back." |
+| Finishing the task | "You're up · Done in 2 min 15 s". The ringing service and the sound stopped, and the wake-up check was scheduled 5 minutes later. |
+| Wake-up check, app killed, screen off | Rang on time with "Still up? / One quick question to prove you're up / Answer". The app showed one easy sum; after answering: "Still up. Nice." and nothing was ringing any more. |
+| Restart the phone (`adb reboot`) with an alarm 3 minutes ahead | After the restart both alarms were back in `dumpsys alarm` without opening the app, and the alarm rang on time with the screen off. |
+| Android's Back button on the ring and task screens | Ignored: the ring screen stays. |
+| Repeating alarm after it rang | Moved to the same time the next day. |
+
+Two problems found and fixed while testing:
+
+1. **Location was asked at the wrong moment.** The home screen (and even the ring screen) asked
+   for location the first time they needed sunrise times, so the Android pop-up appeared on the
+   very first launch and over a ringing alarm. Now `src/lib/location.ts` only *checks* the
+   permission; it is asked only on the onboarding's permissions step, when you tap "Allow". After
+   you allow it the location is looked up again (`lookUpCoordsAgain`).
+2. **Onboarding said "Notifications are off · Open settings" before ever asking.** On Android 13+
+   notifications start as "not allowed yet", which looked the same as "refused". Now the step shows
+   an "Allow" button (Android's own pop-up) until it has asked once, and only after a refusal sends
+   you to the settings. The home banner does the same: its button says "Allow notifications" and
+   shows the pop-up first, then the settings only if that didn't help.
