@@ -257,3 +257,39 @@ is still marked "ringing" rings again 2 seconds later (the library's own backup 
 `scheduleNativeAlarmBackupAsync`). Two limits so old things stay quiet: a check that already rang
 its 30 minutes is over, and an alarm that started more than 2 hours ago is not brought back.
 Two new tests in `src/__tests__/alarm-service.test.ts` cover this.
+
+## 2026-12-09 · Phase 2: polish
+
+- **Home:** a "Next alarm" label (alarm icon, sunrise orange) above the big time, and "Rings
+  tomorrow, in 17 h 40 min" right under it. Times follow the phone's 12/24-hour setting everywhere
+  (home, alarm list, editor, ring screen, "Your mornings", sunrise and sunset), with a smaller
+  "AM"/"PM" next to the number. The Android time picker follows the same setting. Saved data and
+  the server still use "07:00".
+- **Settings screen** (`src/app/settings.tsx`, gear button on the home screen):
+  - New alarms: default task and default difficulty (the editor starts with these).
+  - Ringing: "Vibrate" on/off (real alarms are rescheduled with or without vibration) and the
+    battery tip with "Open battery settings".
+  - Your data: "Privacy" (opens the new in-app privacy page `src/app/privacy.tsx`, same text as
+    `docs/PRIVACY.md`) and "Delete my data from the server" (asks first, then calls
+    `deleteMyData()`; your mornings stay on the phone but are never sent again).
+  - About: app version, which edition is running (Expo Go preview / Android app) and the
+    Open-Meteo credit (CC BY 4.0, required by their licence).
+- **Accessibility:**
+  - Every button now has a real label and says when it's disabled.
+  - Each alarm row is read as one sentence ("Alarm at 7:00 AM, Lecture, weekdays, task Math,
+    on"), with "activate" (edit) and "toggle" (on/off) actions, so TalkBack users don't have to
+    find the small switch.
+  - The task picker says which task is selected.
+  - Math reads the sum in words ("What is 23 plus 5?"), announces "Not quite. Try again." and
+    "Correct. Sum 2 of 3".
+  - Memory names the tiles ("Top left", "Middle", …) and announces each lit tile.
+  - Shake announces progress every 10 shakes.
+  - The countdown and "the alarm is back" messages are live regions, so they are read out
+    when they change.
+  - Back buttons and other small targets are at least 44 × 44.
+  - Faded (see-through) text was removed where it made contrast too low; the soft grey used
+    for small text passes WCAG AA on every background.
+- **Ring screen:** Android's Back button does nothing while an alarm rings or during the task
+  (checked on the emulator); the in-app vibration follows the Vibrate setting.
+- `src/components/screen-header.tsx`: one shared header with a 44 px back button for Settings and
+  Privacy.

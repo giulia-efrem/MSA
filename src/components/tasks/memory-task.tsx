@@ -1,6 +1,13 @@
 import * as Haptics from "expo-haptics"
 import { useEffect, useState } from "react"
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native"
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native"
 
 import { colors, fonts, radius, space } from "@/constants/theme"
 import { MEMORY_LENGTH, taskInfo } from "@/lib/tasks"
@@ -15,6 +22,18 @@ const FLASH_MS = 220 // how long a tapped tile flashes
 const GAP = 14 // space between tiles
 const SIDE_PADDING = 48 // the task screen's padding on both sides together
 const ACCENT = taskInfo("memory").color
+// Names for screen readers, row by row.
+const TILE_NAMES = [
+  "Top left",
+  "Top middle",
+  "Top right",
+  "Middle left",
+  "Center",
+  "Middle right",
+  "Bottom left",
+  "Bottom middle",
+  "Bottom right",
+]
 
 // A random pattern where the same tile never lights up twice in a row.
 function makeSequence(length: number): number[] {
@@ -49,7 +68,12 @@ export function MemoryTask({ difficulty, onActivity, onComplete }: TaskProps) {
     const timers: ReturnType<typeof setTimeout>[] = []
     sequence.forEach((tile, i) => {
       const start = LEAD_IN_MS + i * STEP_MS
-      timers.push(setTimeout(() => setLit(tile), start))
+      timers.push(
+        setTimeout(() => {
+          setLit(tile)
+          AccessibilityInfo.announceForAccessibility(TILE_NAMES[tile]) // read out with a screen reader
+        }, start),
+      )
       timers.push(setTimeout(() => setLit(null), start + LIT_MS))
     })
     timers.push(setTimeout(() => setPhase("repeat"), LEAD_IN_MS + sequence.length * STEP_MS))
@@ -105,8 +129,18 @@ export function MemoryTask({ difficulty, onActivity, onComplete }: TaskProps) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={[styles.status, phase === "wrong" && styles.statusWrong]}>{status}</Text>
-        <View style={styles.progress}>
+        <Text
+          style={[styles.status, phase === "wrong" && styles.statusWrong]}
+          accessibilityLiveRegion="polite"
+          accessibilityRole="header"
+        >
+          {status}
+        </Text>
+        <View
+          style={styles.progress}
+          accessible
+          accessibilityLabel={`${position} of ${sequence.length} tapped`}
+        >
           {sequence.map((_, i) => (
             <View key={i} style={[styles.dot, i < position && styles.dotDone]} />
           ))}
@@ -122,7 +156,11 @@ export function MemoryTask({ difficulty, onActivity, onComplete }: TaskProps) {
                 <Pressable
                   key={tile}
                   accessibilityRole="button"
-                  accessibilityLabel={`Tile ${tile + 1}`}
+                  // While the pattern plays, the lit tile says so, so it can be followed by ear.
+                  accessibilityLabel={
+                    phase === "watch" && lit === tile ? `${TILE_NAMES[tile]}, lit` : TILE_NAMES[tile]
+                  }
+                  accessibilityState={{ disabled: phase !== "repeat" }}
                   disabled={phase !== "repeat"}
                   onPress={() => tap(tile)}
                   style={({ pressed }) => [

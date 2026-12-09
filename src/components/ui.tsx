@@ -30,6 +30,8 @@ export function Button({ label, onPress, variant = "primary", icon, disabled, st
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label} // so the icon isn't read out as a symbol
+      accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={() => {
         Haptics.selectionAsync()

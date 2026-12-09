@@ -26,6 +26,7 @@ import { WeatherLayer } from "@/components/weather-layer"
 import { colors, fonts, ground, radius, space } from "@/constants/theme"
 import { completeAlarm, IS_PREVIEW, scheduleWakeCheck, stopRinging } from "@/lib/alarm-service"
 import { useAlarms } from "@/lib/alarms-context"
+import { useSettings } from "@/lib/settings"
 import { useCoords } from "@/lib/location"
 import { pickWakeMessage } from "@/lib/messages"
 import { gradeReply, gradeWord } from "@/lib/score"
@@ -64,6 +65,7 @@ export default function RingScreen() {
   // An impossible task (like scanning without a code) has already switched to math here.
   const ring = useRing({ alarm, alarmId: id, kind: isTest ? "test" : "alarm" })
   const { phase, setPhase, task, ringing } = ring
+  const { vibration } = useSettings().settings
 
   // Clock tick, once per second.
   useEffect(() => {
@@ -74,10 +76,10 @@ export default function RingScreen() {
   // Vibrate in a loop while ringing, but only when the phone's real alarm isn't ringing
   // (in Expo Go, or as a backup), so it never rings twice.
   useEffect(() => {
-    if (!ring.vibrateInApp) return
+    if (!ring.vibrateInApp || !vibration) return
     Vibration.vibrate([0, 800, 600], true)
     return () => Vibration.cancel()
-  }, [ring.vibrateInApp])
+  }, [ring.vibrateInApp, vibration])
 
   // Block the Android back button until the task is done.
   useEffect(() => {

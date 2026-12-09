@@ -21,6 +21,7 @@ import {
   IS_PREVIEW,
   openPermissionSettings,
   permissionProblems,
+  requestAlarmPermissions,
   type PermissionProblem,
 } from "@/lib/alarm-service"
 import { useAlarms } from "@/lib/alarms-context"
@@ -33,10 +34,11 @@ import {
   currentStreak,
   describeDays,
   describeNext,
+  displayTime,
   formatLongDate,
-  formatTime,
   greeting,
   nextRing,
+  timeParts,
 } from "@/lib/time"
 import { useWeather, weatherIcon } from "@/lib/weather"
 
@@ -47,8 +49,19 @@ const PROBLEM_TEXT: Record<PermissionProblem, string> = {
   fullScreen: "Alarms can’t show on the lock screen.",
 }
 
+// Notifications can be allowed with Android's own pop-up, if it hasn't been refused for good.
+// Only if that doesn't fix it, the settings page opens.
+async function fixProblem(problem: PermissionProblem): Promise<PermissionProblem[]> {
+  if (problem === "notifications") {
+    const remaining = permissionProblems(await requestAlarmPermissions())
+    if (!remaining.includes("notifications")) return remaining
+  }
+  await openPermissionSettings(problem)
+  return permissionProblems(await getAlarmPermissionState())
+}
+
 // In the Android app: watches the alarm permissions, again each time the app comes back.
-function usePermissionProblems(active: boolean): PermissionProblem[] {
+function usePermissionProblems(active: boolean) {
   const [problems, setProblems] = useState<PermissionProblem[]>([])
   useEffect(() => {
     if (IS_PREVIEW || !active) return
@@ -59,7 +72,8 @@ function usePermissionProblems(active: boolean): PermissionProblem[] {
     })
     return () => subscription.remove()
   }, [active])
-  return problems
+  const fix = (problem: PermissionProblem) => fixProblem(problem).then(setProblems)
+  return { problems, fix }
 }
 
 export default function HomeScreen() {
@@ -71,7 +85,7 @@ export default function HomeScreen() {
   const { width, height } = useWindowDimensions()
   const [textBottom, setTextBottom] = useState(0)
   const focused = useIsFocused() // pause the scene's animations while another screen is open
-  const problems = usePermissionProblems(focused)
+  const { problems, fix: fixPermission } = usePermissionProblems(focused)
 
   // Refresh the "Rings in..." text every 30 seconds.
   useEffect(() => {
@@ -93,6 +107,7 @@ export default function HomeScreen() {
   const today = sunTimes(now, coords)
   const about = coords.approximate ? "≈ " : ""
   const sunNote = upcoming ? wakeVsSunrise(upcoming.at, coords) : null
+  const heroTime = upcoming ? timeParts(upcoming.alarm.hour, upcoming.alarm.minute) : null
 
   const openEditor = (id: string) => router.push({ pathname: "/alarm/[id]", params: { id } })
 
@@ -125,18 +140,35 @@ export default function HomeScreen() {
               }
             >
               <View style={styles.header}>
-                <View>
+                <View style={styles.headerText}>
                   <Text style={styles.date}>{formatLongDate(now)}</Text>
-                  <Text style={styles.title}>{greeting(now)}</Text>
+                  <Text style={styles.title} accessibilityRole="header">
+                    {greeting(now)}
+                  </Text>
                 </View>
+                <Pressable
+                  onPress={() => router.push("/settings")}
+                  accessibilityRole="button"
+                  accessibilityLabel="Settings"
+                  hitSlop={4}
+                  style={({ pressed }) => [styles.gear, pressed && styles.pressed]}
+                >
+                  <Ionicons name="settings-outline" size={24} color={colors.moon} />
+                </Pressable>
                 <IconButton icon="add" label="Add alarm" onPress={() => openEditor("new")} />
               </View>
 
               <View style={styles.hero}>
                 <View style={styles.heroTop}>
-                  <Text style={styles.heroCaption}>
-                    {upcoming ? describeNext(upcoming.at, now) : "No alarm is on"}
-                  </Text>
+                  {upcoming ? (
+                    // A label, so the big time isn't mistaken for the current clock.
+                    <View style={styles.nextLabel}>
+                      <Ionicons name="alarm" size={16} color={colors.dawn} />
+                      <Text style={styles.nextLabelText}>Next alarm</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.heroCaption}>No alarm is on</Text>
+                  )}
                   {weather ? (
                     <View
                       style={styles.weatherChip}
@@ -148,11 +180,20 @@ export default function HomeScreen() {
                     </View>
                   ) : null}
                 </View>
-                {upcoming ? (
+                {upcoming && heroTime ? (
                   <>
-                    <Text style={styles.heroTime}>
-                      {formatTime(upcoming.alarm.hour, upcoming.alarm.minute)}
-                    </Text>
+                    <View
+                      accessible
+                      accessibilityLabel={`Next alarm at ${displayTime(upcoming.alarm.hour, upcoming.alarm.minute)}. ${describeNext(upcoming.at, now)}`}
+                    >
+                      <Text style={styles.heroTime}>
+                        {heroTime.time}
+                        {heroTime.period ? (
+                          <Text style={styles.heroPeriod}> {heroTime.period}</Text>
+                        ) : null}
+                      </Text>
+                      <Text style={styles.heroWhen}>{describeNext(upcoming.at, now)}</Text>
+                    </View>
                     <Text style={styles.heroDetail}>
                       {upcoming.alarm.label || describeDays(upcoming.alarm.days)}, then{" "}
                       {taskInfo(upcoming.alarm.task).title.toLowerCase()}
@@ -191,9 +232,9 @@ export default function HomeScreen() {
               </View>
               <Text style={styles.bannerText}>{PROBLEM_TEXT[problems[0]]}</Text>
               <Button
-                label="Fix it in settings"
+                label={problems[0] === "notifications" ? "Allow notifications" : "Fix it in settings"}
                 variant="secondary"
-                onPress={() => openPermissionSettings(problems[0])}
+                onPress={() => fixPermission(problems[0])}
               />
             </View>
           ) : null}
@@ -299,9 +340,39 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: space.sm,
     paddingTop: space.md,
     paddingHorizontal: 4,
+  },
+  headerText: {
+    flex: 1,
+  },
+  gear: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(11, 13, 34, 0.45)",
+  },
+  nextLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  nextLabelText: {
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+    color: colors.dawn,
+  },
+  heroPeriod: {
+    fontSize: 30,
+  },
+  heroWhen: {
+    fontSize: 15,
+    color: colors.moon,
+    marginTop: -4,
+    marginBottom: 6,
   },
   date: {
     fontSize: 14,
@@ -352,7 +423,6 @@ const styles = StyleSheet.create({
   sunNoteText: {
     fontSize: 14,
     color: colors.moon,
-    opacity: 0.85,
   },
   heroCaption: {
     flex: 1,
@@ -484,7 +554,6 @@ const styles = StyleSheet.create({
   credit: {
     fontSize: 12,
     color: colors.mist,
-    opacity: 0.7,
     textAlign: "center",
   },
 })

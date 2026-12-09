@@ -43,6 +43,8 @@ export default function RootLayout() {
             options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }}
           />
           <Stack.Screen name="onboarding" options={{ gestureEnabled: false, animation: "fade" }} />
+          <Stack.Screen name="settings" />
+          <Stack.Screen name="privacy" />
         </Stack>
       </AlarmsProvider>
     </SettingsProvider>

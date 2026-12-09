@@ -28,10 +28,13 @@ import { newAlarmId, useAlarms } from "@/lib/alarms-context"
 import { useCoords } from "@/lib/location"
 import { clockTime, skyAt, sunTimes, wakeVsSunrise } from "@/lib/sun"
 import { DIFFICULTIES, difficultyHint } from "@/lib/tasks"
-import { describeDays, formatTime, nextRing } from "@/lib/time"
-import type { Alarm } from "@/lib/types"
+import { uses24HourClock } from "@/lib/clock"
+import { useSettings } from "@/lib/settings"
+import { describeDays, nextRing, timeParts } from "@/lib/time"
+import type { Alarm, Difficulty, TaskType } from "@/lib/types"
 
-function blankAlarm(): Alarm {
+// A new alarm starts with the task and difficulty chosen in Settings.
+function blankAlarm(task: TaskType, difficulty: Difficulty): Alarm {
   return {
     id: newAlarmId(),
     hour: 7,
@@ -39,8 +42,8 @@ function blankAlarm(): Alarm {
     label: "",
     days: [1, 2, 3, 4, 5],
     enabled: true,
-    task: "math",
-    difficulty: "medium",
+    task,
+    difficulty,
     wakeCheck: true,
   }
 }
@@ -58,8 +61,11 @@ export default function AlarmEditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { alarms, saveAlarm, deleteAlarm } = useAlarms()
   const existing = alarms.find((alarm) => alarm.id === id)
+  const { settings } = useSettings()
 
-  const [draft, setDraft] = useState<Alarm>(() => existing ?? blankAlarm())
+  const [draft, setDraft] = useState<Alarm>(
+    () => existing ?? blankAlarm(settings.defaultTask, settings.defaultDifficulty),
+  )
   const [scanning, setScanning] = useState(false)
   const [card, setCard] = useState({ width: 0, height: 0 })
   const coords = useCoords()
@@ -70,6 +76,7 @@ export default function AlarmEditorScreen() {
   const sun = sunTimes(ringsAt, coords)
   const sunNote = wakeVsSunrise(ringsAt, coords)
   const about = coords.approximate ? "≈ " : ""
+  const pickerTime = timeParts(draft.hour, draft.minute)
   const cardHorizon = card.height - CARD_HILLS * 0.55
 
   const update = (changes: Partial<Alarm>) => setDraft((current) => ({ ...current, ...changes }))
@@ -79,7 +86,7 @@ export default function AlarmEditorScreen() {
     DateTimePickerAndroid.open({
       value: timeAsDate(draft.hour, draft.minute),
       mode: "time",
-      is24Hour: true,
+      is24Hour: uses24HourClock(), // follows the phone's 12 or 24 hour setting
       onValueChange: (_event, date) => setTime(date),
     })
   }
@@ -183,7 +190,6 @@ export default function AlarmEditorScreen() {
               display="spinner"
               themeVariant="dark"
               textColor={colors.moon}
-              locale="en_GB"
               onValueChange={(_event, date) => setTime(date)}
               style={styles.iosPicker}
             />
@@ -194,7 +200,10 @@ export default function AlarmEditorScreen() {
               accessibilityHint="Opens the time picker"
               style={styles.androidTime}
             >
-              <Text style={styles.androidTimeText}>{formatTime(draft.hour, draft.minute)}</Text>
+              <Text style={styles.androidTimeText}>
+                {pickerTime.time}
+                {pickerTime.period ? <Text style={styles.androidPeriod}> {pickerTime.period}</Text> : null}
+              </Text>
               <Text style={styles.androidTimeHint}>Tap to change the time</Text>
             </Pressable>
           )}
@@ -405,6 +414,9 @@ const styles = StyleSheet.create({
     lineHeight: 96,
     color: colors.moon,
     fontVariant: ["tabular-nums"],
+  },
+  androidPeriod: {
+    fontSize: 32,
   },
   androidTimeHint: {
     fontSize: 14,
