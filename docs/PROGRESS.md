@@ -315,6 +315,9 @@ Two new tests in `src/__tests__/alarm-service.test.ts` cover this.
     (401) gets a new one, batches of 50, a failed batch is sent next time, "Delete my data").
   - `onboarding.test.tsx`: the three welcome steps, and location is asked only when "Allow" is
     tapped.
+  - `task-fallback.test.ts` (added later, 8 tests, so 71 in total): Scan without a code, without
+    camera permission or without a camera becomes Math; Shake without a motion sensor becomes
+    Math; possible tasks stay as they are.
 - Things that needed sorting out (for whoever touches the tests next):
   - TypeScript 6 no longer loads `@types/…` packages by itself, so `tsconfig.json` lists
     `"types": ["jest"]`.
