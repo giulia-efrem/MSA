@@ -1,0 +1,18 @@
+diff --git a/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerNotifications.kt b/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerNotifications.kt
+index 1c86fe5..817abe7 100644
+--- a/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerNotifications.kt
++++ b/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerNotifications.kt
+@@ -76,9 +76,10 @@ internal object AlarmSchedulerNotifications {
+       builder.setSound(fallbackSoundUri(context, options))
+     }
+ 
+-    builder.addAction(
+-      action(options.secondaryButtonTitle, servicePendingIntent(context, AlarmSchedulerRingService.ACTION_OPEN, alarmId, "open"))
+-    )
++    // Patched by Wake-Up Alarm: Android 12+ blocks a notification button that starts a service
++    // which then opens an activity (a "trampoline"), so the button did nothing while the phone
++    // was unlocked. It now opens the ringing screen directly, like tapping the notification.
++    builder.addAction(action(options.secondaryButtonTitle, contentIntent))
+     if (options.alertActionMode != ALERT_ACTION_MODE_OPEN_APP_ONLY) {
+       builder.addAction(
+         action(options.stopButtonTitle, servicePendingIntent(context, AlarmSchedulerRingService.ACTION_STOP, alarmId, "stop"))

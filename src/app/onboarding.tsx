@@ -246,8 +246,9 @@ function BatteryTip() {
         battery, and that can delay alarms.
       </Text>
       <Text style={styles.text}>
-        To be safe, let Wake-Up Alarm run without battery limits: open the battery settings, find
-        Wake-Up Alarm and choose “Don’t optimize” or “Unrestricted”.
+        {IS_PREVIEW ? "When you use the Android app, let it" : "To be safe, let Wake-Up Alarm"} run
+        without battery limits: open the battery settings, find Wake-Up Alarm and choose “Don’t
+        optimize” or “Unrestricted”.
       </Text>
       {IS_PREVIEW ? null : (
         <Button

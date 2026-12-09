@@ -418,3 +418,40 @@ Two small things noticed, not changed:
   It saves the wake-ups but ignores the check result, so "Your mornings" doesn't show "Wake-up
   checks passed" until the new server code is deployed (it's on this branch, and goes live when the
   pull request is merged and Render deploys `main`). Checks answered before that are not counted.
+
+## 2026-12-09 · Fix: the button on the alarm notification did nothing (phone unlocked)
+
+**What I found.** When an alarm rings while the phone is unlocked and you are using another app,
+Android doesn't show the full ringing screen. It shows a notification at the top with a button
+("Start the task", or "Answer" for the wake-up check). On the emulator, tapping that button
+**did nothing**. The log said: `Indirect notification activity start (trampoline) ... blocked`.
+
+**Why.** The alarm library (`react-native-alarm-scheduler` 1.1.1, the newest version) makes the
+button start a background service, and the service then tries to open the app. Android 12 and newer
+block that on purpose (it's called a "notification trampoline"). Tapping the notification itself
+worked, because that opens the ringing screen directly. This matters most for the "Still up?"
+check, because 5 minutes after waking up you're often already using your phone.
+
+**The fix.** I changed one line in the library so the button opens the ringing screen directly,
+the same as tapping the notification. The change is saved in
+`patches/react-native-alarm-scheduler+1.1.1.patch`, and `patch-package` (new dev dependency, run
+by the `postinstall` script) applies it after every `npm install`, so it's also used by GitHub
+Actions and EAS Build. Nothing in `android/` was edited by hand.
+
+**Tested on the emulator.** With the Android Settings app open, a test alarm rang as a notification
+at the top. Tapping "Start the task" opened the ringing screen (nothing blocked in the log), then
+the task, and finishing it stopped the alarm ("Done in 40 s").
+
+## 2026-12-09 · Expo Go still works (Android emulator)
+
+`npm start` (`expo start --go`) and opening the project in Expo Go on the emulator:
+
+- The welcome screens show. The permission step says "Real alarms ring in the Android app. Here
+  you can try everything with Test wake-up."
+- Small fix: the battery tip said "open the battery settings", but Expo Go has no button for it.
+  In the preview it now says "When you use the Android app, let it run without battery limits…".
+- Home shows the preview note (screenshot 20). "Test wake-up" opens the ringing screen; stopping
+  halfway brought the alarm back ("You stopped, so the alarm is back."); finishing showed
+  "You're up" and "In the Android app, a wake-up check rings at 2:37 PM." (screenshot 21).
+
+I can't run Expo Go on an iPhone from this laptop; that's in Giulia's to-do list (real-phone test).
