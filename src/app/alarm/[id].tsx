@@ -1,26 +1,27 @@
 import { Ionicons } from "@expo/vector-icons"
-import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker"
+import DateTimePicker from "@react-native-community/datetimepicker"
 import * as Haptics from "expo-haptics"
 import { router, useLocalSearchParams } from "expo-router"
 import { useState } from "react"
 import {
-  Alert,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import { showAlert } from "@/components/alert"
 import { CodeScanner } from "@/components/code-scanner"
+import { PageSheet, Toggle } from "@/components/controls"
 import { DayPicker } from "@/components/day-picker"
 import { Hills, SkyBodies, SkyGradient, Stars } from "@/components/sky"
 import { TaskPicker } from "@/components/task-picker"
+import { TimeWheel } from "@/components/time-wheel"
 import { Button, Section, Segmented } from "@/components/ui"
 import { colors, fonts, radius, space } from "@/constants/theme"
 import { IS_PREVIEW, scheduleTestAlarm } from "@/lib/alarm-service"
@@ -30,7 +31,7 @@ import { clockTime, skyAt, sunTimes, wakeVsSunrise } from "@/lib/sun"
 import { DIFFICULTIES, difficultyHint } from "@/lib/tasks"
 import { uses24HourClock } from "@/lib/clock"
 import { useSettings } from "@/lib/settings"
-import { describeDays, nextRing, timeParts } from "@/lib/time"
+import { describeDays, nextRing } from "@/lib/time"
 import type { Alarm, Difficulty, TaskType } from "@/lib/types"
 
 // A new alarm starts with the task and difficulty chosen in Settings.
@@ -47,6 +48,9 @@ function blankAlarm(task: TaskType, difficulty: Difficulty): Alarm {
     wakeCheck: true,
   }
 }
+
+// On Android the sheet already sits below the status bar (PageSheet).
+const SAFE_EDGES = Platform.OS === "ios" ? (["top", "bottom"] as const) : (["bottom"] as const)
 
 const CARD_HILLS = 36
 const CARD_SKY = 64 // open sky under the time, where the sun and moon move
@@ -76,25 +80,15 @@ export default function AlarmEditorScreen() {
   const sun = sunTimes(ringsAt, coords)
   const sunNote = wakeVsSunrise(ringsAt, coords)
   const about = coords.approximate ? "≈ " : ""
-  const pickerTime = timeParts(draft.hour, draft.minute)
   const cardHorizon = card.height - CARD_HILLS * 0.55
 
   const update = (changes: Partial<Alarm>) => setDraft((current) => ({ ...current, ...changes }))
   const setTime = (date: Date) => update({ hour: date.getHours(), minute: date.getMinutes() })
 
-  function openAndroidTimePicker() {
-    DateTimePickerAndroid.open({
-      value: timeAsDate(draft.hour, draft.minute),
-      mode: "time",
-      is24Hour: uses24HourClock(), // follows the phone's 12 or 24 hour setting
-      onValueChange: (_event, date) => setTime(date),
-    })
-  }
-
   // A scan alarm can only be stopped by its code, so it must have one.
   function isReady(): boolean {
     if (draft.task === "scan" && !draft.scanCode) {
-      Alert.alert(
+      showAlert(
         "Register a code first",
         "Scanning is the only way to stop this alarm, so it needs a code to look for.",
       )
@@ -121,14 +115,14 @@ export default function AlarmEditorScreen() {
     try {
       await scheduleTestAlarm(draft)
       router.back()
-      Alert.alert("Test alarm set", "Lock your phone now, it rings in 15 seconds.")
+      showAlert("Test alarm set", "Lock your phone now, it rings in 15 seconds.")
     } catch {
-      Alert.alert("Couldn’t set the test alarm", "Check that alarms are allowed in the phone’s settings.")
+      showAlert("Couldn’t set the test alarm", "Check that alarms are allowed in the phone’s settings.")
     }
   }
 
   function confirmDelete() {
-    Alert.alert("Delete this alarm?", "This can’t be undone.", [
+    showAlert("Delete this alarm?", "This can’t be undone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete alarm",
@@ -148,188 +142,193 @@ export default function AlarmEditorScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
-          <Text style={styles.cancel}>Cancel</Text>
-        </Pressable>
-        <Text style={styles.topTitle}>{existing ? "Edit alarm" : "New alarm"}</Text>
-        <Pressable onPress={save} hitSlop={12} accessibilityRole="button">
-          <Text style={styles.save}>Save</Text>
-        </Pressable>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {/* The time sits in the sky as it will look when the alarm rings */}
-        <View
-          style={styles.timeCard}
-          onLayout={(e) =>
-            setCard({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })
-          }
-        >
-          <SkyGradient colors={sky.colors} />
-          <Stars opacity={sky.stars * 0.8} />
-          {card.width > 0 ? (
-            <SkyBodies
-              sky={sky}
-              latitude={coords.latitude}
-              width={card.width}
-              horizon={cardHorizon}
-              top={cardHorizon - CARD_SKY}
-              sunSize={34}
-              moonSize={22}
-            />
-          ) : null}
-          <View style={styles.timeHills}>
-            <Hills height={CARD_HILLS} />
-          </View>
-          {Platform.OS === "ios" ? (
-            <DateTimePicker
-              value={timeAsDate(draft.hour, draft.minute)}
-              mode="time"
-              display="spinner"
-              themeVariant="dark"
-              textColor={colors.moon}
-              onValueChange={(_event, date) => setTime(date)}
-              style={styles.iosPicker}
-            />
-          ) : (
-            <Pressable
-              onPress={openAndroidTimePicker}
-              accessibilityRole="button"
-              accessibilityHint="Opens the time picker"
-              style={styles.androidTime}
-            >
-              <Text style={styles.androidTimeText}>
-                {pickerTime.time}
-                {pickerTime.period ? <Text style={styles.androidPeriod}> {pickerTime.period}</Text> : null}
-              </Text>
-              <Text style={styles.androidTimeHint}>Tap to change the time</Text>
-            </Pressable>
-          )}
+    <PageSheet>
+      <SafeAreaView style={styles.screen} edges={SAFE_EDGES}>
+        <View style={styles.topBar}>
+          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.cancel}>Cancel</Text>
+          </Pressable>
+          <Text style={styles.topTitle}>{existing ? "Edit alarm" : "New alarm"}</Text>
+          <Pressable onPress={save} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.save}>Save</Text>
+          </Pressable>
         </View>
 
-        <View style={styles.sunInfo}>
-          <View style={styles.sunTimes}>
-            <View style={styles.sunTime}>
-              <Ionicons name="sunny-outline" size={16} color={colors.dawn} />
-              <Text style={styles.sunTimeText}>
-                Sunrise {about}
-                {clockTime(sun.sunrise)}
-              </Text>
-            </View>
-            <View style={styles.sunTime}>
-              <Ionicons name="moon-outline" size={16} color={colors.mist} />
-              <Text style={styles.sunTimeText}>
-                Sunset {about}
-                {clockTime(sun.sunset)}
-              </Text>
-            </View>
-          </View>
-          {sunNote ? (
-            <Text style={styles.sunNote}>
-              You’ll wake up {sunNote.charAt(0).toLowerCase() + sunNote.slice(1)}.
-            </Text>
-          ) : null}
-        </View>
-
-        <Section title="Label">
-          <TextInput
-            value={draft.label}
-            onChangeText={(label) => update({ label })}
-            placeholder="For example, Morning lecture"
-            placeholderTextColor={colors.mist}
-            style={styles.input}
-            maxLength={40}
-            returnKeyType="done"
-          />
-        </Section>
-
-        <Section title="Repeat" hint={describeDays(draft.days)}>
-          <DayPicker days={draft.days} onChange={(days) => update({ days })} />
-        </Section>
-
-        <Section title="Wake-up task">
-          <TaskPicker value={draft.task} onChange={(task) => update({ task })} />
-        </Section>
-
-        {draft.task === "scan" ? (
-          <Section
-            title="Your code"
-            hint="Stick a QR code somewhere outside your bedroom, or use the barcode on something in your bathroom. Scanning it is the only way to stop this alarm."
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {/* The time sits in the sky as it will look when the alarm rings */}
+          <View
+            style={styles.timeCard}
+            onLayout={(e) =>
+              setCard({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })
+            }
           >
-            {draft.scanCode ? (
-              <View style={styles.codeSaved}>
-                <Ionicons name="checkmark-circle" size={22} color={colors.leaf} />
-                <Text style={styles.codeSavedText}>Code saved</Text>
-                <Pressable onPress={() => setScanning(true)} hitSlop={8} accessibilityRole="button">
-                  <Text style={styles.link}>Replace</Text>
-                </Pressable>
-              </View>
+            <SkyGradient colors={sky.colors} />
+            <Stars opacity={sky.stars * 0.8} />
+            {card.width > 0 ? (
+              <SkyBodies
+                sky={sky}
+                latitude={coords.latitude}
+                width={card.width}
+                horizon={cardHorizon}
+                top={cardHorizon - CARD_SKY}
+                sunSize={34}
+                moonSize={22}
+              />
+            ) : null}
+            <View style={styles.timeHills}>
+              <Hills height={CARD_HILLS} />
+            </View>
+            {Platform.OS === "ios" ? (
+              <DateTimePicker
+                value={timeAsDate(draft.hour, draft.minute)}
+                mode="time"
+                display="spinner"
+                themeVariant="dark"
+                textColor={colors.moon}
+                onValueChange={(_event, date) => setTime(date)}
+                style={styles.iosPicker}
+              />
             ) : (
-              <Button
-                label="Register a code"
-                icon="scan-outline"
-                variant="secondary"
-                onPress={() => setScanning(true)}
+              // Android (and the web): the same wheel, drawn by the app.
+              <TimeWheel
+                hour={draft.hour}
+                minute={draft.minute}
+                use24Hour={uses24HourClock()} // follows the phone's 12 or 24 hour setting
+                color={colors.moon}
+                onChange={(hour, minute) => update({ hour, minute })}
               />
             )}
+          </View>
+
+          <View style={styles.sunInfo}>
+            <View style={styles.sunTimes}>
+              <View style={styles.sunTime}>
+                <Ionicons name="sunny-outline" size={16} color={colors.dawn} />
+                <Text style={styles.sunTimeText}>
+                  Sunrise {about}
+                  {clockTime(sun.sunrise)}
+                </Text>
+              </View>
+              <View style={styles.sunTime}>
+                <Ionicons name="moon-outline" size={16} color={colors.mist} />
+                <Text style={styles.sunTimeText}>
+                  Sunset {about}
+                  {clockTime(sun.sunset)}
+                </Text>
+              </View>
+            </View>
+            {sunNote ? (
+              <Text style={styles.sunNote}>
+                You’ll wake up {sunNote.charAt(0).toLowerCase() + sunNote.slice(1)}.
+              </Text>
+            ) : null}
+          </View>
+
+          <Section title="Label">
+            <TextInput
+              value={draft.label}
+              onChangeText={(label) => update({ label })}
+              placeholder="For example, Morning lecture"
+              placeholderTextColor={colors.mist}
+              style={styles.input}
+              // Android would draw the cursor and selection in its own teal.
+              cursorColor={colors.dawn}
+              selectionHandleColor={colors.dawn}
+              selectionColor={Platform.OS === "ios" ? undefined : "rgba(255, 178, 122, 0.4)"}
+              maxLength={40}
+              returnKeyType="done"
+            />
           </Section>
-        ) : null}
 
-        <Section title="Difficulty" hint={difficultyHint(draft.task, draft.difficulty)}>
-          <Segmented
-            options={DIFFICULTIES}
-            value={draft.difficulty}
-            onChange={(difficulty) => update({ difficulty })}
-          />
-        </Section>
+          <Section title="Repeat" hint={describeDays(draft.days)}>
+            <DayPicker days={draft.days} onChange={(days) => update({ days })} />
+          </Section>
 
-        <View style={styles.switchRow}>
-          <View style={styles.switchText}>
-            <Text style={styles.switchTitle}>Wake-up check</Text>
-            <Text style={styles.switchHint}>
-              5 minutes after the task, confirm you’re still up or the alarm rings again.
-            </Text>
+          <Section title="Wake-up task">
+            <TaskPicker value={draft.task} onChange={(task) => update({ task })} />
+          </Section>
+
+          {draft.task === "scan" ? (
+            <Section
+              title="Your code"
+              hint="Stick a QR code somewhere outside your bedroom, or use the barcode on something in your bathroom. Scanning it is the only way to stop this alarm."
+            >
+              {draft.scanCode ? (
+                <View style={styles.codeSaved}>
+                  <Ionicons name="checkmark-circle" size={22} color={colors.leaf} />
+                  <Text style={styles.codeSavedText}>Code saved</Text>
+                  <Pressable onPress={() => setScanning(true)} hitSlop={8} accessibilityRole="button">
+                    <Text style={styles.link}>Replace</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Button
+                  label="Register a code"
+                  icon="scan-outline"
+                  variant="secondary"
+                  onPress={() => setScanning(true)}
+                />
+              )}
+            </Section>
+          ) : null}
+
+          <Section title="Difficulty" hint={difficultyHint(draft.task, draft.difficulty)}>
+            <Segmented
+              options={DIFFICULTIES}
+              value={draft.difficulty}
+              onChange={(difficulty) => update({ difficulty })}
+            />
+          </Section>
+
+          <View style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={styles.switchTitle}>Wake-up check</Text>
+              <Text style={styles.switchHint}>
+                5 minutes after the task, confirm you’re still up or the alarm rings again.
+              </Text>
+            </View>
+            <Toggle
+              value={draft.wakeCheck}
+              onValueChange={(wakeCheck) => update({ wakeCheck })}
+              accessibilityLabel="Wake-up check"
+            />
           </View>
-          <Switch
-            value={draft.wakeCheck}
-            onValueChange={(wakeCheck) => update({ wakeCheck })}
-            trackColor={{ false: colors.haze, true: colors.dawn }}
-            thumbColor={colors.moon}
-            ios_backgroundColor={colors.haze}
-          />
-        </View>
 
-        <View style={styles.actions}>
-          <Button label="Test wake-up" icon="play" variant="secondary" onPress={testWakeUp} />
-          {existing ? <Button label="Delete alarm" variant="danger" onPress={confirmDelete} /> : null}
-        </View>
-      </ScrollView>
+          <View style={styles.actions}>
+            <Button label="Test wake-up" icon="play" variant="secondary" onPress={testWakeUp} />
+            {existing ? <Button label="Delete alarm" variant="danger" onPress={confirmDelete} /> : null}
+          </View>
+        </ScrollView>
 
-      <Modal
-        visible={scanning}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setScanning(false)}
-      >
-        <View style={styles.scanSheet}>
-          <View style={styles.topBar}>
-            <Pressable onPress={() => setScanning(false)} hitSlop={12} accessibilityRole="button">
-              <Text style={styles.cancel}>Cancel</Text>
-            </Pressable>
-            <Text style={styles.topTitle}>Register a code</Text>
-            <View style={styles.topBarSpacer} />
-          </View>
-          <Text style={styles.scanHint}>
-            Point the camera at the QR code or barcode you want to use.
-          </Text>
-          <View style={styles.scanner}>
-            <CodeScanner onScan={codeScanned} paused={!scanning} />
-          </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
+        <Modal
+          visible={scanning}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          transparent={Platform.OS !== "ios"} // Android draws the sheet itself
+          statusBarTranslucent
+          navigationBarTranslucent
+          onRequestClose={() => setScanning(false)}
+        >
+          <PageSheet>
+            <View style={styles.scanSheet}>
+              <View style={styles.topBar}>
+                <Pressable onPress={() => setScanning(false)} hitSlop={12} accessibilityRole="button">
+                  <Text style={styles.cancel}>Cancel</Text>
+                </Pressable>
+                <Text style={styles.topTitle}>Register a code</Text>
+                <View style={styles.topBarSpacer} />
+              </View>
+              <Text style={styles.scanHint}>
+                Point the camera at the QR code or barcode you want to use.
+              </Text>
+              <View style={styles.scanner}>
+                <CodeScanner onScan={codeScanned} paused={!scanning} />
+              </View>
+            </View>
+          </PageSheet>
+        </Modal>
+      </SafeAreaView>
+    </PageSheet>
   )
 }
 
@@ -402,25 +401,6 @@ const styles = StyleSheet.create({
   },
   iosPicker: {
     alignSelf: "stretch",
-  },
-  androidTime: {
-    alignItems: "center",
-    paddingTop: space.lg,
-    paddingBottom: space.md,
-  },
-  androidTimeText: {
-    fontFamily: fonts.light,
-    fontSize: 84,
-    lineHeight: 96,
-    color: colors.moon,
-    fontVariant: ["tabular-nums"],
-  },
-  androidPeriod: {
-    fontSize: 32,
-  },
-  androidTimeHint: {
-    fontSize: 14,
-    color: colors.mist,
   },
   input: {
     backgroundColor: colors.dusk,

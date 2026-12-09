@@ -71,9 +71,12 @@ export async function sessionFor(
   return fresh
 }
 
-// "Start the task" was pressed on Android's ringing screen, but the app's own ringing screen is
-// already open: when the alarm starts, Android can bring the app forward for a moment, and the
-// app opens its ringing screen then. That screen read the session before, so it's told directly.
+// "Start the task" was pressed on Android's ringing screen. The session on the phone says so, but
+// the app's ringing screen is also told directly, for two cases:
+// - it's already open: when the alarm starts, Android can bring the app forward for a moment,
+//   and the app opens its ringing screen then. That screen read the session before.
+// - saving the session failed (the phone couldn't write to its storage). The request is kept
+//   here for a minute, and the ringing screen takes it when it opens.
 type StartTaskListener = (nativeId: string) => void
 const startTaskListeners = new Set<StartTaskListener>()
 
@@ -84,6 +87,17 @@ export function onStartTaskRequest(listener: StartTaskListener): () => void {
   }
 }
 
+const START_REQUEST_MS = 60_000
+const startRequests = new Map<string, number>()
+
 export function requestStartTask(nativeId: string): void {
+  startRequests.set(nativeId, Date.now())
   for (const listener of startTaskListeners) listener(nativeId)
+}
+
+// True if "Start the task" was pressed for this alarm in the last minute. Forgets it after.
+export function takeStartTaskRequest(nativeId: string): boolean {
+  const at = startRequests.get(nativeId)
+  startRequests.delete(nativeId)
+  return at !== undefined && Date.now() - at < START_REQUEST_MS
 }

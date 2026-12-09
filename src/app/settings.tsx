@@ -2,19 +2,11 @@ import { Ionicons } from "@expo/vector-icons"
 import Constants from "expo-constants"
 import { router } from "expo-router"
 import { useState, type ComponentProps } from "react"
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native"
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import { showAlert } from "@/components/alert"
+import { Spinner, Toggle } from "@/components/controls"
 import { ScreenHeader } from "@/components/screen-header"
 import { TaskPicker } from "@/components/task-picker"
 import { Button, Section, Segmented } from "@/components/ui"
@@ -33,7 +25,7 @@ export default function SettingsScreen() {
   const edition = IN_EXPO_GO ? "Expo Go preview" : IS_PREVIEW ? "Preview" : "Android app"
 
   function confirmDelete() {
-    Alert.alert(
+    showAlert(
       "Delete your data from the server?",
       "Your mornings and sleep grades are removed from the server. They stay on this phone, but won’t be sent again.",
       [
@@ -45,9 +37,9 @@ export default function SettingsScreen() {
             setDeleting(true)
             try {
               await deleteMyData()
-              Alert.alert("Deleted", "The server no longer has any of your data.")
+              showAlert("Deleted", "The server no longer has any of your data.")
             } catch {
-              Alert.alert("Couldn’t delete", "Check your internet connection and try again.")
+              showAlert("Couldn’t delete", "Check your internet connection and try again.")
             } finally {
               setDeleting(false)
             }
@@ -91,12 +83,9 @@ export default function SettingsScreen() {
               <Text style={styles.rowTitle}>Vibrate</Text>
               <Text style={styles.rowHint}>The phone vibrates while an alarm rings.</Text>
             </View>
-            <Switch
+            <Toggle
               value={settings.vibration}
               onValueChange={(vibration) => updateSettings({ vibration })}
-              trackColor={{ false: colors.haze, true: colors.dawn }}
-              thumbColor={colors.moon}
-              ios_backgroundColor={colors.haze}
               accessibilityLabel="Vibrate while an alarm rings"
             />
           </View>
@@ -133,7 +122,7 @@ export default function SettingsScreen() {
         {serverAddress() ? (
           <View style={styles.deleteRow}>
             {deleting ? (
-              <ActivityIndicator color={colors.rose} />
+              <Spinner color={colors.rose} />
             ) : (
               <Button
                 label="Delete my data from the server"

@@ -119,7 +119,12 @@ export default function HomeScreen() {
   const sceneHeight = Math.max(500, Math.round(height * 0.62))
 
   return (
-    <View style={styles.screen}>
+    <View
+      style={styles.screen}
+      // On Android the alarm editor is a sheet over this screen, which stays drawn behind it.
+      // TalkBack must not reach this screen's buttons then (as on the iPhone).
+      importantForAccessibility={focused ? "auto" : "no-hide-descendants"}
+    >
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* The top of the screen is one scene: the real sky, the weather and a little landscape */}
         <View style={{ height: sceneHeight }}>

@@ -8,8 +8,9 @@ The newest summary goes at the top once everything is finished.
 
 ## Latest summary (2026-12-09, after your Android test)
 
-You tested the Android app and asked for 4 changes. All of them are done, tested on the
-emulator and pushed to `android-alarms`:
+You tested the Android app and asked for changes. All of them are done, tested on the emulator
+and pushed to `android-alarms`. (Your second message, with points 5 and 6, never reached me; I
+did them from your short description. If it asked for more, please send it again.)
 
 1. **Loud until the task is done.** The alarm no longer goes quiet while you solve the task: it
    rings at full volume and vibrates until the task (or the "Still up?" sum) is finished. If you
@@ -21,13 +22,21 @@ emulator and pushed to `android-alarms`:
 3. **The pink line on the home screen is gone.** Android made the landscape drawing 1 pixel too
    small, so the pink sky behind it showed. The drawing now reaches 1 dp past the edges.
 4. **"Test wake-up" rings after 15 seconds** ("Lock your phone now, it rings in 15 seconds.").
-5. **Extra, found while testing:** "Start the task" on the lock screen now always opens the
-   sums, also when the app was still open in the background (before, you sometimes had to tap
-   "Start task" a second time).
+5. **The time wheel on Android.** The alarm editor shows the same wheel as the iPhone (hour,
+   minutes, AM/PM) instead of "Tap to change the time" and Android's round clock.
+6. **Android looks like the iPhone version.** Dialogs are the iPhone's dark ones (blue buttons,
+   Cancel on the left, Delete in red), the switches and the loading spinner are the iPhone's,
+   the editor and "Register a code" are sheets, screens slide in from the right, and the text
+   cursor and pull-to-refresh use the app's colors. The iPhone keeps its own versions.
+7. **Extra, found while testing:** "Start the task" on the lock screen now always opens the
+   sums: also when the app was still open in the background, and also when the phone fails to
+   save. TalkBack can no longer reach the home screen behind the editor sheet.
 
-All checks pass (78 app tests, 22 server tests, types, lint). Screenshots 22 to 28 are in
-`docs/screenshots/`. New cloud build: started after this commit, link below when it is finished.
-The details are in the last entry of this file. What's left for you is in `docs/GIULIA-TODO.md`.
+The emulator is set to Bucharest, so sunrise (7:39 AM) and sunset (4:35 PM) are right.
+All checks pass (87 app tests, 22 server tests, types, lint). Screenshots 22 to 35 are in
+`docs/screenshots/`. APK of the new cloud build: <!-- PROGRESS-APK -->(link added when it's
+finished). The details are in the last two entries of this file. What's left for you is in
+`docs/GIULIA-TODO.md`.
 
 ## Summary of the first round (2026-12-09)
 
@@ -757,3 +766,123 @@ and finishing them stops the alarm.
   didn't update it now, because it changes the native app that I tested above, and it has nothing
   to do with the four fixes. To do it later as its own step: `npx expo install --fix`, then build
   and test again.
+
+## 2026-12-09 · Points 5 and 6: the Android time wheel, and the iPhone look on Android
+
+**What happened first:** you asked whether points 5 and 6 "from my second message" were done.
+They weren't: that second message never reached me. This session's record, the session before
+it and Claude Code's prompt history on this laptop only contain your first message (points 1 to
+4) and the question. So I did 5 and 6 from your short description of them: "the Android time
+wheel" and "making Android dialogs and everything else look like the iPhone version". If your
+message asked for more than what's below, please send it again.
+
+I cancelled the cloud build that was waiting in the queue (it didn't have 5 and 6), as you asked.
+
+### 5. The time wheel on Android
+
+**Before:** on iPhone the alarm editor shows Apple's time wheel inside the sky card. On Android
+it showed the time as big text with "Tap to change the time", which opened Android's round
+clock dialog (white, with a teal clock face).
+
+**Now:** Android shows the same wheel, inside the same card: hour, minutes and AM/PM (no AM/PM
+with the 24-hour clock), 216 points tall like the iPhone's, with the grey band in the middle and
+rows that tilt away and fade towards the top and bottom, like a turning drum. Hours and minutes
+go round (after 59 comes 00). Each row that passes gives a small tick (vibration), like on the
+iPhone. With TalkBack, each column is "adjustable": swipe up or down to change it.
+
+- New file `src/components/time-wheel.tsx`, written for this app (no new library). The iPhone
+  keeps Apple's own wheel.
+- **Bug found and fixed while testing:** the first version stopped half a row next to the grey
+  band. A row is 36 points, which is 94.5 pixels on the Pixel 8; Android rounds "stop every 94.5
+  pixels" down to 94, and the half pixel adds up over the ~70 rows above the middle. Now the
+  wheel tells Android the exact stop of every row (`snapToOffsets`), so nothing adds up.
+
+### 6. Android looks like the iPhone version
+
+Everything the app draws itself already looked the same on both. The differences were the
+places where Android uses its own system look. Each of them now looks like the iPhone:
+
+| Where | Android before | Now on Android (like the iPhone) |
+| --- | --- | --- |
+| Dialogs ("Test alarm set", "Delete this alarm?", delete my data…) | white Material dialog, teal buttons on the right | the iPhone's dark alert: centered title and text, blue buttons, Cancel bold and on the left, Delete in red (`src/components/alert.tsx`) |
+| Time in the alarm editor | big text and a round clock dialog | the wheel (point 5) |
+| On/off switches (alarm list, wake-up check, vibration) | Android's flat switch | the iPhone's switch: a pill with a white thumb that slides (`Toggle` in `src/components/controls.tsx`) |
+| Alarm editor and "Register a code" | full screen | a sheet with round top corners below the status bar, over the dimmed screen behind (`PageSheet`) |
+| Opening Settings, Privacy, Your mornings | Android's zoom/fade | slides in from the right like on the iPhone (`ios_from_right`) |
+| Loading (Your mornings, deleting data) | Android's round spinner | the iPhone's spinner with 8 spokes (`Spinner`) |
+| Text cursor and selection in the label field | teal | the app's orange |
+| Pull to refresh on Your mornings | white circle, teal arrow | the app's colors (dark circle, orange arrow); the iPhone's own pull-to-refresh can't be copied without rebuilding the list, so this is the closest |
+
+- The iPhone keeps all its own parts: `showAlert` calls the iPhone's `Alert.alert`, `Toggle`
+  is the iPhone's `Switch`, and so on. Only Android (and the web) draw the copies.
+- `showAlert` works exactly like `Alert.alert`, so every dialog in the app just uses it. The
+  dialogs wait in line if two come at once. Android's back button works like Cancel.
+- **What stays different, on purpose:** Android's own permission questions ("Allow Wake-Up Alarm
+  to send you notifications?") are drawn by Android and can't be changed by an app. Body text uses
+  each phone's own font (San Francisco on iPhone, Roboto on Android): Apple's font may not be put
+  in an Android app. Sora (times, titles, buttons) is the same on both.
+- Tests: new `src/__tests__/iphone-look.test.tsx` (5 tests): the Android dialog shows its texts,
+  its buttons work and the next dialog waits; the iPhone uses its own alert; the wheel changes the
+  hour, minutes and AM/PM, goes round, and has no AM/PM with the 24-hour clock.
+
+### Found while testing, and fixed
+
+1. **"Start the task" on the lock screen showed the ringing screen again.** During the full alarm
+   test, the emulator couldn't write to its storage at the moment of the tap ("disk I/O error" in
+   the app's log, the emulator's fault). The app couldn't save "the task has started", so it
+   showed "Start task" again. A real phone can also fail to write now and then, so the request
+   is now also kept in the app's memory for a minute (`requestStartTask` and
+   `takeStartTaskRequest` in `src/lib/session.ts`), and the ringing screen takes it when it opens
+   (`use-ring.ts`). Two new tests: the task opens even when saving fails (this test fails without
+   the fix, I checked), and a request older than a minute is forgotten. On the emulator, with a
+   new build: "Test wake-up", app closed, screen locked, "Start the task" → straight to the sums.
+2. **TalkBack could reach the home screen behind the editor sheet.** On Android the home screen
+   stays drawn behind the sheet, and TalkBack could still swipe onto its buttons (Settings, Add
+   alarm…). The iPhone doesn't allow this, so now the home screen is hidden from TalkBack while
+   another screen is in front of it (`importantForAccessibility` in `src/app/index.tsx`). Checked
+   on the emulator: with the editor open, only the editor's elements can be reached.
+3. **The drawn spinner wasn't one element for TalkBack.** It had the label "Loading" but wasn't
+   marked `accessible`, so TalkBack could skip it. Found by a new test; fixed in `controls.tsx`.
+
+### Tests on the emulator (Pixel 8, Android 15, release build)
+
+Location: I set the emulator to Bucharest (`adb emu geo fix 26.1025 44.4268`). The app keeps the
+last location for a week, so it still showed California; I cleared the app's data and went
+through the onboarding again (notifications and location allowed). Now it shows Bucharest:
+sunrise 7:39 AM, sunset 4:35 PM, 1°. Clearing the data also removed the old test alarm.
+
+- **Time wheel (29):** fast flicks and slow drags on each column, all land exactly on a row.
+  Set 6:16 PM with the wheel (hour down, minutes up, AM → PM); the sky in the card turned to
+  night, "You'll wake up 10 h 36 min after sunrise", and the alarm was scheduled for 18:16:00.
+- **Switches:** the wake-up check switch in the editor, the alarm's switch on the home screen
+  (30) and Vibrate in Settings (34) look like the iPhone's and turn on and off; TalkBack reads
+  them as switches with their name and state.
+- **The 6:16 PM alarm** rang on the lock screen at 18:16:01, loud (alarm volume 7 of 7) and
+  vibrating, the whole time I did the sums; finishing them stopped it. The wake-up check rang at
+  18:23 on the lock screen ("Still up?" in the app's look) and once more for the test alarm at
+  18:30 with the app open and the phone unlocked; both times "Answer" opened the sum and the
+  answer stopped it.
+- **"Test alarm set" (31):** dark, centered, blue OK, like the iPhone. It rang 15 s later on the
+  lock screen; "Start the task" went straight to the sums (after fix 1 above).
+- **"Delete this alarm?" (32):** Cancel (bold) and "Delete alarm" (red) side by side. Cancel and
+  Android's back button close it and keep the alarm.
+- **"Register a code" (33):** a sheet over the editor sheet. Cancel closes it.
+- **Screens slide in from the right:** too fast for the emulator's screenshots, but one caught
+  the first moment: the home screen moving left as "Your mornings" comes in, which is what the
+  iPhone's slide does (Android's own animation doesn't move the screen below).
+- **Pull to refresh on "Your mornings" (35):** dark circle with an orange arrow.
+- **Spinner:** "Your mornings" loads too fast to catch the spinner on the emulator (slowing the
+  emulator's network didn't help), so it's covered by a test instead.
+- **Pink line:** no pink pixels along the edges of the home screen's landscape (30).
+
+Screenshots are in `docs/screenshots/` (29 to 35).
+
+### Checks
+
+- `npx tsc --noEmit`: no errors. `npx expo lint`: no problems.
+- App tests (Jest): **87 passed** (8 files; 78 before, plus 7 for the iPhone look and 2 for fix 1).
+- Server (`server/`): `npm run typecheck` and `npm run build` OK, **22 tests passed**.
+- `npx expo-doctor`: 19 of 20, the same `react-native` 0.88.2 note as before (not changed, see the
+  entry above).
+- The emulator was started with 3 GB of memory and Gradle without its background helper
+  (`--no-daemon`), because the laptop ran out of memory twice this afternoon.

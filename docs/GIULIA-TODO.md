@@ -27,12 +27,15 @@ Real alarms on Android, plus everything from `FINISH-PLAN.md`. Full diary in `do
   difficulty, vibration, delete my data, privacy page, version, credits).
 - 12/24-hour time from the phone's setting, "Next alarm" label, accessibility labels and
   announcements for TalkBack.
+- The Android app looks like the iPhone version: the same time wheel in the alarm editor, the
+  iPhone's dark dialogs, switches and loading spinner, the editor as a sheet, and screens that
+  slide in from the right.
 - If two alarms ring at the same time, the one that was interrupted rings again afterwards.
 - Two small changes to the alarm library (`patches/`, applied by `patch-package`): the button on
   the alarm notification works on Android 12+ when the phone is unlocked, and the lock-screen
   ringing screen has the app's look.
 - New icon and splash, EAS project and build profiles (`eas.json`).
-- Tests: 78 app tests (Jest) and 22 server tests; GitHub Actions runs types, lint and tests.
+- Tests: 87 app tests (Jest) and 22 server tests; GitHub Actions runs types, lint and tests.
 - iPhone stays an Expo Go preview, exactly as before.
 
 **After merging:** the online server on Render must be updated from `main`, otherwise the
@@ -85,6 +88,8 @@ saver, vibration, a real camera). Do this once on a real Android phone:
    it asks.
 3. **Main test:** create an alarm **2 minutes from now** (task Math), save, press the power
    button to lock the phone, put it down and wait.
+   - ✅ The alarm editor opens as a sheet, and the time is set with a wheel like on the iPhone:
+     scroll the hour, the minutes and AM/PM; the row in the grey band is the time.
    - ✅ It rings at the right minute, the screen turns on and shows "Time to get up" full
      screen over the lock screen, in the app's look: morning sky, a sun behind dark hills, the
      big time, and an orange **Start the task** button.
@@ -96,7 +101,8 @@ saver, vibration, a real camera). Do this once on a real Android phone:
 4. **Wake-up check:** wait 5 minutes after finishing. ✅ "Still up?" rings (same look, with an
    **Answer** button); it keeps ringing while you answer the one sum, and stops once it's right.
 5. **Each task once** (the "Test wake-up" button in an alarm rings 15 seconds later, so lock the
-   phone right after tapping it):
+   phone right after tapping it). ✅ The "Test alarm set" message is a dark dialog with a blue
+   **OK**, like on the iPhone (not white with a teal button). Then:
    - ✅ Memory: repeat the lit tiles.
    - ✅ Shake: shake until the bar is full. Also put the phone flat on a table for a few seconds
      during the Shake task: the counter must **not** go up from the alarm's vibration alone.

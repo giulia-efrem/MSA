@@ -2,8 +2,6 @@ import { Ionicons } from "@expo/vector-icons"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback, useRef, useState } from "react"
 import {
-  ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,6 +12,8 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import { showAlert } from "@/components/alert"
+import { Spinner } from "@/components/controls"
 import { Button } from "@/components/ui"
 import { colors, fonts, radius, space } from "@/constants/theme"
 import { useAlarms } from "@/lib/alarms-context"
@@ -99,7 +99,7 @@ export default function StatsScreen() {
   }
 
   function confirmDelete() {
-    Alert.alert(
+    showAlert(
       "Delete your data from the server?",
       "Your mornings and sleep grades are removed from the server. They stay on this phone, but won’t be sent again.",
       [
@@ -115,7 +115,7 @@ export default function StatsScreen() {
               setStatus("loading")
               await load()
             } catch {
-              Alert.alert("Couldn’t delete", "Check your internet connection and try again.")
+              showAlert("Couldn’t delete", "Check your internet connection and try again.")
             } finally {
               setDeleting(false)
             }
@@ -173,7 +173,7 @@ export default function StatsScreen() {
 
       {status === "loading" && !stats ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.dawn} />
+          <Spinner color={colors.dawn} />
           {slow ? (
             <Text style={styles.errorText}>
               Waking up the server. The first time in a while, this can take up to a minute.
@@ -193,7 +193,14 @@ export default function StatsScreen() {
         <ScrollView
           contentContainerStyle={styles.content}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.mist} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={colors.mist}
+              // Android draws its own round arrow: in the app's colors instead of white and teal.
+              colors={[colors.dawn]}
+              progressBackgroundColor={colors.dusk}
+            />
           }
         >
           {stats.wakeUps === 0 ? (

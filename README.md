@@ -15,6 +15,9 @@ The design follows the sunrise: the home screen shows the real sky (the sun and 
 astronomy), the live weather and a small landscape. After waking up you grade your sleep from 1 to
 10, and **Your mornings** shows your stats from the server.
 
+The Android app looks like the iPhone version: the same time wheel, dialogs, switches and sheets.
+Android's own versions of these look different, so on Android the app draws the iPhone's.
+
 **Real alarms ring only in the Android app.** On iPhone, the app runs in Expo Go as a preview: you
 can see every screen and try the tasks with "Test wake-up", but alarms don't ring on their own.
 
@@ -137,6 +140,8 @@ src/app/                 screens (Expo Router: every file is a screen)
   settings.tsx           settings; privacy.tsx: the privacy page
   stats.tsx              Your mornings (data from the server)
 src/components/          shared pieces: the sky, the tasks, buttons, pickers
+  alert.tsx, controls.tsx, time-wheel.tsx
+                         the iPhone's dialog, switch, spinner, sheet and time wheel, drawn for Android
 src/lib/                 everything that isn't a screen
   alarm-service.ts       the ONLY place that talks to Android's alarm system
   native-alarms.ts       loads the alarm library (not in Expo Go)

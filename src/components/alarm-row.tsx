@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons"
 import * as Haptics from "expo-haptics"
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native"
+import { Pressable, StyleSheet, Text, View } from "react-native"
 
+import { Toggle } from "@/components/controls"
 import { colors, fonts, radius, space } from "@/constants/theme"
 import { taskInfo } from "@/lib/tasks"
 import { describeDays, displayTime, timeParts, WEEK } from "@/lib/time"
@@ -80,15 +81,12 @@ export function AlarmRow({ alarm, onPress, onToggle }: Props) {
         )}
       </View>
 
-      <Switch
+      <Toggle
         value={alarm.enabled}
         onValueChange={(enabled) => {
           Haptics.selectionAsync()
           onToggle(enabled)
         }}
-        trackColor={{ false: colors.haze, true: colors.dawn }}
-        thumbColor={colors.moon}
-        ios_backgroundColor={colors.haze}
         accessibilityLabel={`Alarm at ${spoken}`}
       />
     </Pressable>

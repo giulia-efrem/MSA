@@ -110,6 +110,25 @@ describe("useRing in the Android app", () => {
     expect(ring.current.phase).toBe("task")
     expect(ring.current.remaining).toBe(30)
   })
+
+  it("opens the task after a lock-screen start, even if the phone couldn't save it", async () => {
+    // The app saves "the task has started", but the phone's storage fails, then the ringing
+    // screen opens.
+    const failingSave = jest.spyOn(AsyncStorage, "setItem").mockRejectedValue(new Error("disk I/O"))
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {})
+    requestStartTask("alarm-a1")
+    const ring = await ringing()
+    await waitFor(() => expect(ring.current.phase).toBe("task"))
+    failingSave.mockRestore()
+    warn.mockRestore()
+  })
+
+  it("forgets a lock-screen start after a minute", async () => {
+    requestStartTask("alarm-a1")
+    await wait(61_000)
+    const ring = await ringing()
+    expect(ring.current.phase).toBe("ringing")
+  })
 })
 
 describe("useRing in Expo Go (no real alarm)", () => {

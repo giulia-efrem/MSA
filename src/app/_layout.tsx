@@ -6,12 +6,24 @@ import {
 } from "@expo-google-fonts/sora"
 import { Stack } from "expo-router"
 import { StatusBar } from "expo-status-bar"
-import { View } from "react-native"
+import { Platform, View } from "react-native"
 
+import { AlertHost } from "@/components/alert"
 import { colors } from "@/constants/theme"
 import { AlarmsProvider } from "@/lib/alarms-context"
 import { SettingsProvider } from "@/lib/settings"
 import { useAlarmLaunch } from "@/lib/use-alarm-launch"
+
+// The alarm editor is a sheet. The iPhone makes it itself; on Android it's a see-through screen
+// that slides up and draws the sheet itself (PageSheet in src/components/controls.tsx).
+const EDITOR_OPTIONS =
+  Platform.OS === "ios"
+    ? ({ presentation: "modal" } as const)
+    : ({
+        presentation: "transparentModal",
+        animation: "slide_from_bottom",
+        contentStyle: { backgroundColor: "transparent" },
+      } as const)
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Sora_300Light, Sora_400Regular, Sora_600SemiBold })
@@ -30,10 +42,13 @@ export default function RootLayout() {
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.night },
+            // Screens slide in from the right like on the iPhone (Android only; the iPhone
+            // already does this).
+            animation: "ios_from_right",
           }}
         >
           <Stack.Screen name="index" />
-          <Stack.Screen name="alarm/[id]" options={{ presentation: "modal" }} />
+          <Stack.Screen name="alarm/[id]" options={EDITOR_OPTIONS} />
           <Stack.Screen
             name="ring/[id]"
             options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }}
@@ -46,6 +61,7 @@ export default function RootLayout() {
           <Stack.Screen name="settings" />
           <Stack.Screen name="privacy" />
         </Stack>
+        <AlertHost />
       </AlarmsProvider>
     </SettingsProvider>
   )

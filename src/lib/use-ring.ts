@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react"
 
 import { isNativeRinging, IS_PREVIEW, nativeIdFor, type AlarmKind } from "./alarm-service"
-import { onStartTaskRequest, saveSession, sessionFor, type RingSession } from "./session"
+import {
+  onStartTaskRequest,
+  saveSession,
+  sessionFor,
+  takeStartTaskRequest,
+  type RingSession,
+} from "./session"
 import { resolveTask, SWITCH_AFTER_MS } from "./task-fallback"
 import { IDLE_SECONDS } from "./tasks"
 import type { Alarm, TaskType } from "./types"
@@ -74,8 +80,10 @@ export function useRing({ alarm, alarmId, kind }: Options) {
       setNativeActive(active)
       live.current.task = task
       setSession({ ...base, task })
-      // The app was closed in the middle of the task: go straight back to it.
-      if (base.phase === "task") beginTask(task)
+      // The app was closed in the middle of the task, or "Start the task" was pressed on the lock
+      // screen: go straight to the task.
+      const startRequested = takeStartTaskRequest(nativeId)
+      if (base.phase === "task" || startRequested) beginTask(task)
     })()
     return () => {
       cancelled = true
@@ -89,7 +97,10 @@ export function useRing({ alarm, alarmId, kind }: Options) {
     () =>
       onStartTaskRequest((id) => {
         const { phase: current, task: loadedTask } = live.current
-        if (id === nativeId && current === "ringing" && loadedTask) beginTask(loadedTask)
+        if (id === nativeId && current === "ringing" && loadedTask) {
+          takeStartTaskRequest(id)
+          beginTask(loadedTask)
+        }
       }),
     // beginTask only uses refs and state setters, so the first one is as good as any.
     // eslint-disable-next-line react-hooks/exhaustive-deps
