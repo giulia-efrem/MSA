@@ -34,8 +34,9 @@ did them from your short description. If it asked for more, please send it again
 
 The emulator is set to Bucharest, so sunrise (7:39 AM) and sunset (4:35 PM) are right.
 All checks pass (87 app tests, 22 server tests, types, lint). Screenshots 22 to 35 are in
-`docs/screenshots/`. APK of the new cloud build: <!-- PROGRESS-APK -->(link added when it's
-finished). The details are in the last two entries of this file. What's left for you is in
+`docs/screenshots/`. APK of the new cloud build: [build page](https://expo.dev/accounts/giulia-efrem/projects/alarmApp/builds/20a4d505-91f8-429b-b234-885ec48fcd8a)
+(when I finished, it was still waiting in Expo's free queue; the page gets an Install button
+when it says Finished). The details are in the last two entries of this file. What's left for you is in
 `docs/GIULIA-TODO.md`.
 
 ## Summary of the first round (2026-12-09)
@@ -777,6 +778,7 @@ wheel" and "making Android dialogs and everything else look like the iPhone vers
 message asked for more than what's below, please send it again.
 
 I cancelled the cloud build that was waiting in the queue (it didn't have 5 and 6), as you asked.
+The new one is `20a4d505`, made from the commit with 5 and 6 (link in the summary at the top).
 
 ### 5. The time wheel on Android
 
@@ -885,4 +887,7 @@ Screenshots are in `docs/screenshots/` (29 to 35).
 - `npx expo-doctor`: 19 of 20, the same `react-native` 0.88.2 note as before (not changed, see the
   entry above).
 - The emulator was started with 3 GB of memory and Gradle without its background helper
-  (`--no-daemon`), because the laptop ran out of memory twice this afternoon.
+  (`--no-daemon`), because the laptop ran out of memory twice this afternoon. After all the tests
+  above were done, Claude Code stopped the emulator once more because the laptop was low on
+  memory. I didn't start it again; start it yourself from Android Studio when you need it (the
+  app with these changes stays installed, and it remembers Bucharest for a week).
