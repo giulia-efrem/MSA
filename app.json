@@ -8,7 +8,7 @@
     "scheme": "alarmapp",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.giuliaefrem.wakeupalarm",
       "supportsTablet": false
     },
@@ -33,7 +33,7 @@
         {
           "backgroundColor": "#10132B",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 200
         }
       ],
       "@react-native-community/datetimepicker",
@@ -65,12 +65,21 @@
           "name": "wakeup_chime"
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#10132B"
+    "backgroundColor": "#10132B",
+    "extra": {
+      "eas": {
+        "projectId": "781696ac-7fb1-42fe-bbf9-7487908e1c8f"
+      }
+    },
+    "owner": "giulia-efrem"
   }
 }

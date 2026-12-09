@@ -340,3 +340,35 @@ Two new tests in `src/__tests__/alarm-service.test.ts` cover this.
 - `README.md` rewritten for the team: what the app does, "real alarms only on Android, iPhone is
   the Expo Go preview", how to install the APK, run in Expo Go, build, the server and its routes,
   all checks, the folder structure, privacy and credits.
+
+## 2026-12-09 · End-of-phase checks and Expo package updates
+
+- `npx expo-doctor` said 21 packages were behind the versions Expo SDK 58 expects now (for
+  example `expo` 58.0.19 → 58.1.2, `react-native` 0.88.0 → 0.88.1, `expo-router` 58.0.26 →
+  58.0.35). All are small updates inside SDK 58. Fixed with `npx expo install --fix` (the
+  command Expo recommends). It also added the config plugins of `expo-image`, `expo-status-bar`
+  and `expo-web-browser` to `app.json`. After that: `expo-doctor` 20/20 checks passed,
+  `tsc`, lint and the 63 app tests pass. The native app was rebuilt with the new versions.
+- Server: `npm run typecheck`, `npm run build` and `npm test` (22 tests) pass.
+- `npm audit` in the app folder lists 26 warnings (1 critical, 2 high). **Not run:**
+  `npm audit fix`. The critical/high ones are `cross-spawn`, `ws` and `zod` inside ESLint, the
+  Expo command-line tools and Metro: programs that run on the laptop while developing, not code
+  that is inside the app on the phone. They go away when Expo and ESLint ship updates.
+- `npx expo prebuild` again rewrote the `android`/`ios` scripts in `package.json`; I put them back
+  each time (same as in Phase 1).
+
+## 2026-12-09 · Phase 3: icon, splash and EAS project
+
+- (Done earlier, commit `2818213`) `scripts/make-icon.mjs` draws the icon as SVG (a warm sun
+  rising between two dark purple hills on the night colour) and renders all PNGs with resvg:
+  the app icon, Android's adaptive icon layers (foreground, background and the monochrome one
+  for themed icons), the splash picture and the web favicon. `eas.json` has the `development`,
+  `preview` (APK to share) and `production` profiles, each with the server address.
+- `app.json`: the iPhone icon still pointed to Expo's template icon (`assets/expo.icon`), so it
+  now uses the new `icon.png` too. The splash picture was shown 76 dp wide, which made the
+  sun tiny; it's now 200 dp (Expo's usual size).
+- `npx eas-cli@latest init --account giulia-efrem --non-interactive --force` created the project
+  **@giulia-efrem/alarmApp** on expo.dev and added `owner` and `extra.eas.projectId` to
+  `app.json`. It also copied some settings that plugins already add (permissions, an empty
+  iPhone `infoPlist`, a router option) into `app.json`; I removed those copies so the plugins
+  stay the only source (a fixed permission list in `app.json` could hide later plugin changes).
