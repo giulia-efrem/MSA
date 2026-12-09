@@ -20,7 +20,8 @@ can see every screen and try the tasks with "Test wake-up", but alarms don't rin
 ## Download the Android app
 
 <!-- APK-LINK -->
-The Android app (APK) link is in `docs/GIULIA-TODO.md` once the cloud build is done.
+**Latest APK:** [download page on expo.dev](https://expo.dev/accounts/giulia-efrem/projects/alarmApp/builds/a6f2abed-afee-4899-b330-d519e1fe4c55) (made with EAS Build; each download is kept
+for about two weeks, then make a new one, see "Build the Android app").
 
 To install it on an Android phone: open the link on the phone, download the APK, and allow
 "Install unknown apps" for your browser when Android asks. Play Protect may warn that the app is

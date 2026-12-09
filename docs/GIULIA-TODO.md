@@ -50,7 +50,12 @@ Still to do before merging: the real-phone test (see `docs/GIULIA-TODO.md`).
 
 ## 2. Share the Android app with your team
 
-APK download link (from the cloud build): **APK-LINK-PLACEHOLDER**
+APK download page (from the cloud build): **https://expo.dev/accounts/giulia-efrem/projects/alarmApp/builds/a6f2abed-afee-4899-b330-d519e1fe4c55**
+
+Open it first on the laptop. When I finished, the build was still waiting in Expo's free queue.
+When it says **Finished**, the page has an **Install** button (on a phone) and a download link.
+If it says **Errored** or **Canceled**, the older build works too (it only lacks the notification
+button fix): https://expo.dev/accounts/giulia-efrem/projects/alarmApp/builds/422765d1-39a3-48cc-87bd-dc3f578e094d. The download is kept for about two weeks.
 
 Send this link to the teammates with Android phones, together with the install steps in
 `README.md` ("Download the Android app"). The link opens a page on expo.dev with an "Install"

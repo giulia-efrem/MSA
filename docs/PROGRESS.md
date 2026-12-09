@@ -6,6 +6,92 @@ The newest summary goes at the top once everything is finished.
 
 ---
 
+## Final summary (2026-12-09)
+
+**Where it stands:** everything in `FINISH-PLAN.md` that can be done from the laptop is done, on
+the branch `android-alarms` (pushed to GitHub). The rest needs you and a real phone, in order:
+open the pull request, share the APK, the real-phone test, merge, update the online server. All
+of it is in `docs/GIULIA-TODO.md`.
+
+### What works
+
+- **Real alarms on Android.** They ring at the exact minute with the app closed and the screen
+  off, full screen over the lock screen, with no stop or snooze button. Only finishing the task
+  stops them. While you solve it the alarm is quiet; stop for 30 seconds and it comes back. The
+  back button does nothing on the ringing and task screens.
+- **Repeating and one-time alarms.** A repeating alarm moves to its next day after ringing; a
+  one-time alarm switches itself off.
+- **"Still up?" check** 5 minutes after the task: one easy sum. If two alarms ring at the same
+  time, the one that was interrupted rings again right after the other is finished.
+- **After a restart** the alarms are put back without opening the app.
+- **Tasks the phone can't do become Math** (Scan without a camera, camera permission or a
+  registered code; Shake without a motion sensor), plus a "Switch to Math" button.
+- **Onboarding** (3 steps), a **banner when a permission is missing** with a button that fixes it,
+  a battery tip, **Settings** (default task and difficulty, vibration, delete my data, privacy,
+  version, credits).
+- **Offline:** alarms ring and wake-ups are kept on the phone, then sent when the internet is back.
+- **Privacy:** each phone has its own random key and can only read and change its own data.
+- **The notification button works** when the phone is in use (fixed in the alarm library, see
+  the entry "Fix: the button on the alarm notification did nothing").
+- New **icon and splash**, EAS build profiles, an APK to share, TalkBack labels everywhere.
+- **Expo Go** still works as a preview (iPhone and Android): every screen, and "Test wake-up".
+
+### How it was tested
+
+- **Automatic checks, all passing:** 71 app tests (Jest), 22 server tests, `npx tsc --noEmit`,
+  `npx expo lint`, `npx expo-doctor` (20/20), server typecheck and build.
+  GitHub Actions on the last code push: both jobs green
+  ([run 48303804026](https://github.com/giulia-efrem/MSA/actions/runs/48303804026)), including
+  `npm ci` applying the library patch on a clean machine.
+- **On the Android emulator** (Pixel 8, Android 15) with the release app: every item above, with
+  screenshots in `docs/screenshots/` (01 to 21). The details are in the entries below, especially
+  "tests on the emulator", "Re-test on the emulator with the final build" and "Fix: the button on
+  the alarm notification".
+- **Not done by me:** installing the cloud-built APK on a phone that never had the app. The
+  cloud build with all fixes was still waiting in Expo's queue at the end, and the emulator had
+  been stopped (see the last entry). Step 4 of `GIULIA-TODO.md` covers it.
+
+### Known limits
+
+- **Not yet tested on a real phone.** The emulator can't show the phone maker's battery saver.
+  Samsung, Xiaomi, Oppo, Huawei and others can delay or stop alarms of apps that aren't set to
+  "Unrestricted". The app explains how to fix it (welcome screens and Settings), but can't change
+  it by itself. The real-phone test in `GIULIA-TODO.md` checks this.
+- **iPhone:** only the Expo Go preview; alarms don't ring there on their own (the plan's choice).
+  I couldn't test on an iPhone from Windows.
+- **The online server must be updated after merging.** Until then, "Still up?" results are not
+  saved (wake-ups are).
+- **The alarm library has a small patch** (`patches/`). If someone updates
+  `react-native-alarm-scheduler`, check whether the patch is still needed.
+- Only one alarm can ring at a time (a library limit). If two are due together, the second
+  rings right after the first is finished.
+- Small things: after an interrupted alarm rings again, "Done in" counts from the second ring;
+  "Test wake-up" counts as a morning in the stats (as before); the free Render server can take up
+  to a minute to wake up.
+- `npm audit` warnings: in the app folder they are in developer tools (ESLint, the Expo CLI,
+  Metro), not in the app on the phone. In `server/`, mongoose has a warning that doesn't affect
+  how our server uses it. `npm audit fix` was not run (the plan forbids it).
+
+### Definition of done (plan section 9)
+
+| Item | Status |
+| --- | --- |
+| Rings with the screen off and the app closed | ✅ emulator; real phone: Giulia's test |
+| Can't be stopped without the task; stopping halfway brings it back | ✅ |
+| Repeating alarms on the right days; one-time alarms switch off | ✅ tests + emulator |
+| Wake-up check rings 5 minutes later | ✅ |
+| Alarms survive a restart | ✅ emulator (`adb reboot`) |
+| Impossible tasks fall back to Math | ✅ tests |
+| Onboarding and permission screens; denied permission shows a clear fix | ✅ |
+| Offline: alarms ring, wake-ups sync later | ✅ emulator |
+| Two phones see only their own data | ✅ server tests |
+| EAS APK installs on a device that never had the app | ⏳ Giulia's real-phone test (step 4) |
+| Expo Go works on iPhone and Android | ✅ Android emulator; iPhone: Giulia's test |
+| All checks and CI green | ✅ |
+| All docs written | ✅ README, ANDROID_TESTING, PRIVACY, PROGRESS, GIULIA-TODO |
+
+---
+
 ## 2026-12-09 · Phase 0, step 1: branch and log files
 
 - Created the branch `android-alarms` from `main` (commit `926fa26`). Nothing goes to `main`.
@@ -455,3 +541,24 @@ the task, and finishing it stopped the alarm ("Done in 40 s").
   "You're up" and "In the Android app, a wake-up check rings at 2:37 PM." (screenshot 21).
 
 I can't run Expo Go on an iPhone from this laptop; that's in Giulia's to-do list (real-phone test).
+
+## 2026-12-09 · Cloud build (EAS), CI and the end
+
+- **First cloud build** (made before the last fixes): finished.
+  [Build page](https://expo.dev/accounts/giulia-efrem/projects/alarmApp/builds/422765d1-39a3-48cc-87bd-dc3f578e094d). It works, but its notification button still has the bug fixed today.
+- **Second cloud build**, from commit `93f5816`, with all fixes:
+  [build page](https://expo.dev/accounts/giulia-efrem/projects/alarmApp/builds/a6f2abed-afee-4899-b330-d519e1fe4c55). Expo's free plan puts builds in a queue; when I finished it was still
+  waiting there. This is the link in `GIULIA-TODO.md` and the README. When the build is done,
+  the page shows an **Install** button. EAS keeps the download for about two weeks; after that,
+  make a new one with `npx eas-cli@latest build -p android --profile preview`.
+- **GitHub Actions** on the pushed code: both jobs green
+  ([run 48303804026](https://github.com/giulia-efrem/MSA/actions/runs/48303804026)). That run
+  also proves that `npm ci` applies the library patch by itself on a clean machine.
+- **End checks** (all passing): `npx tsc --noEmit`, `npx expo lint`, 71 app tests,
+  `npx expo-doctor` 20/20, and in `server/`: typecheck, build, 22 tests.
+- **Stopped early:** near the end, the laptop ran low on memory and Claude Code stopped the
+  emulator and the two background waits (for the cloud build and for CI). The cloud build and CI
+  kept running on their servers, and I checked their results once afterwards. I didn't restart
+  the emulator, so the test "install the cloud APK on a phone that never had the app" wasn't done
+  here. The real-phone test does it.
+
