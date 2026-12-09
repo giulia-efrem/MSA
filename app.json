@@ -50,7 +50,22 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      [
+        "react-native-alarm-scheduler",
+        {
+          "alarmKitUsageDescription": "Wake-Up Alarm schedules your alarms so they ring even when the app is closed.",
+          "addUseExactAlarmPermission": true
+        }
+      ],
+      [
+        "./plugins/with-alarm-sound",
+        {
+          "source": "./assets/sounds/wakeup-chime.wav",
+          "name": "wakeup_chime"
+        }
+      ],
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true,
