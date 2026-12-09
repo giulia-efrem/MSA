@@ -1,8 +1,25 @@
 import { model, Schema } from "mongoose"
 
-// The shape of a wake-up document in MongoDB. Mongoose is our "object mapping"
+// The shape of each document in MongoDB. Mongoose is our "object mapping"
 // (for MongoDB it's called an ODM): we work with normal objects, and it checks
-// them against this schema and stores them as documents.
+// them against these schemas and stores them as documents.
+
+// One document per phone that uses the app. There's no sign-in: the server gives
+// each phone a secret key the first time it connects, and only stores a hash of it,
+// so even someone who reads the database can't pretend to be that phone.
+const deviceSchema = new Schema(
+  {
+    deviceId: { type: String, required: true, unique: true },
+    tokenHash: { type: String, required: true, unique: true }, // SHA-256 of the secret key
+    lastSeenAt: { type: Date, required: true },
+  },
+  { timestamps: true }, // adds createdAt and updatedAt automatically
+)
+
+// Stored in the "devices" collection.
+export const Device = model("Device", deviceSchema)
+
+// One document per wake-up, from every phone.
 const wakeUpSchema = new Schema(
   {
     deviceId: { type: String, required: true, index: true }, // which phone sent it
@@ -13,7 +30,7 @@ const wakeUpSchema = new Schema(
     seconds: { type: Number, required: true, min: 0 }, // how long the task took
     sleep: { type: Number, min: 1, max: 10, default: null }, // the 1 to 10 sleep grade
   },
-  { timestamps: true }, // adds createdAt and updatedAt automatically
+  { timestamps: true },
 )
 
 // The same phone can't have two wake-ups with the same finish time.

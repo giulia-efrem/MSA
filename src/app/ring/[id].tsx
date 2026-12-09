@@ -133,7 +133,13 @@ export default function RingScreen() {
     await stopRinging(alarm.id)
 
     const finishedAt = new Date()
-    const record = { alarmId: alarm.id, finishedAt: finishedAt.toISOString(), seconds }
+    const record = {
+      alarmId: alarm.id,
+      finishedAt: finishedAt.toISOString(),
+      seconds,
+      alarmTime: formatTime(alarm.hour, alarm.minute),
+      task,
+    }
     const streak = currentStreak([...records, record], finishedAt)
     addRecord(record)
 

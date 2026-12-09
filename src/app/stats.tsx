@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons"
 import { router, useFocusEffect } from "expo-router"
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -16,7 +17,14 @@ import { SafeAreaView } from "react-native-safe-area-context"
 import { Button } from "@/components/ui"
 import { colors, fonts, radius, space } from "@/constants/theme"
 import { useAlarms } from "@/lib/alarms-context"
-import { fetchStats, serverAddress, syncWakeUps, type Stats } from "@/lib/api"
+import {
+  deleteMyData,
+  fetchStats,
+  isLocalServer,
+  serverAddress,
+  syncWakeUps,
+  type Stats,
+} from "@/lib/api"
 import { taskInfo } from "@/lib/tasks"
 import { formatDuration } from "@/lib/time"
 
@@ -51,17 +59,30 @@ export default function StatsScreen() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [status, setStatus] = useState<Status>("loading")
   const [refreshing, setRefreshing] = useState(false)
+  const [slow, setSlow] = useState(false) // the online server is still waking up
+  const [deleting, setDeleting] = useState(false)
+  const loadId = useRef(0)
 
   // Sends any wake-ups the server doesn't have yet, then asks it for the numbers.
   const load = useCallback(async () => {
+    const id = ++loadId.current
+    setSlow(false)
+    const slowTimer = setTimeout(() => setSlow(true), 3000)
     try {
+      if (!serverAddress()) throw new Error("No server address")
       await syncWakeUps(records, alarms)
-      setStats(await fetchStats())
+      const fresh = await fetchStats()
+      if (id !== loadId.current) return // a newer load already started
+      setStats(fresh)
       setStatus("ready")
     } catch {
-      setStatus("error")
+      if (id === loadId.current) setStatus("error")
     } finally {
-      setRefreshing(false)
+      clearTimeout(slowTimer)
+      if (id === loadId.current) {
+        setSlow(false)
+        setRefreshing(false)
+      }
     }
   }, [records, alarms])
 
@@ -76,6 +97,39 @@ export default function StatsScreen() {
     setRefreshing(true)
     load()
   }
+
+  function confirmDelete() {
+    Alert.alert(
+      "Delete your data from the server?",
+      "Your mornings and sleep grades are removed from the server. They stay on this phone, but won’t be sent again.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            setDeleting(true)
+            try {
+              await deleteMyData()
+              setStats(null)
+              setStatus("loading")
+              await load()
+            } catch {
+              Alert.alert("Couldn’t delete", "Check your internet connection and try again.")
+            } finally {
+              setDeleting(false)
+            }
+          },
+        },
+      ],
+    )
+  }
+
+  const offlineHint = !serverAddress()
+    ? "This version of the app has no server set up."
+    : isLocalServer()
+      ? "Start it on your laptop (npm run dev in the server folder) and make sure your phone is on the same Wi-Fi."
+      : "Check your internet connection and try again."
 
   const tileWidth = (width - space.lg * 2 - space.sm * 1.5) / 2
   const tiles = stats
@@ -120,14 +174,18 @@ export default function StatsScreen() {
       {status === "loading" && !stats ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.dawn} />
+          {slow ? (
+            <Text style={styles.errorText}>
+              Waking up the server. The first time in a while, this can take up to a minute.
+            </Text>
+          ) : null}
         </View>
       ) : status === "error" && !stats ? (
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={40} color={colors.mist} />
           <Text style={styles.errorTitle}>Can’t reach the server</Text>
           <Text style={styles.errorText}>
-            Start it on your laptop (npm run dev in the server folder) and make sure your phone is
-            on the same Wi-Fi. Your wake-ups are safe on the phone in the meantime.
+            {offlineHint} Your wake-ups are safe on this phone in the meantime.
           </Text>
           <Button label="Try again" variant="secondary" onPress={refresh} />
         </View>
@@ -228,8 +286,22 @@ export default function StatsScreen() {
 
           <View style={styles.footer}>
             <Ionicons name="server-outline" size={14} color={colors.mist} />
-            <Text style={styles.footerText}>Saved in the database at {serverAddress()}</Text>
+            <Text style={styles.footerText}>
+              Saved in the database at {serverAddress()?.replace(/^https?:\/\//, "")}
+            </Text>
           </View>
+          {stats.wakeUps > 0 ? (
+            <Pressable
+              onPress={confirmDelete}
+              disabled={deleting}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.deleteText}>
+                {deleting ? "Deleting…" : "Delete my data from the server"}
+              </Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
       ) : null}
     </SafeAreaView>
@@ -416,5 +488,18 @@ const styles = StyleSheet.create({
   footerText: {
     fontSize: 12,
     color: colors.mist,
+  },
+  deleteButton: {
+    alignSelf: "center",
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: space.md,
+  },
+  deleteText: {
+    fontSize: 14,
+    color: colors.rose,
+  },
+  pressed: {
+    opacity: 0.6,
   },
 })

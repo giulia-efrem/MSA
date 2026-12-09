@@ -1,18 +1,30 @@
 import mongoose from "mongoose"
 
-// Reads server/.env if it exists. That's where your MongoDB connection string goes.
+// Reads server/.env if it exists. That's where your MongoDB connection string goes
+// on your laptop. On Render it's set in the dashboard instead (Environment tab).
 try {
   process.loadEnvFile()
 } catch {
-  // No .env file, so we use the local default below.
+  // No .env file: fine on Render, and on a laptop the local default below is used.
 }
+
+const ONLINE = Boolean(process.env.RENDER) || process.env.NODE_ENV === "production"
 
 // MongoDB Atlas (in the cloud) gives you a string like
 //   mongodb+srv://user:password@cluster0.abcde.mongodb.net
 // MongoDB installed on your own laptop is at mongodb://127.0.0.1:27017
-const uri = process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017"
+const uri = process.env.MONGODB_URI ?? (ONLINE ? null : "mongodb://127.0.0.1:27017")
 
 export async function connectDatabase(): Promise<void> {
-  await mongoose.connect(uri, { dbName: "alarm-app", serverSelectionTimeoutMS: 8000 })
+  if (!uri) throw new Error("MONGODB_URI is not set. Add it in Render under Environment.")
+  await mongoose.connect(uri, { dbName: "alarm-app", serverSelectionTimeoutMS: 10_000 })
   console.log("Connected to MongoDB")
+}
+
+export function databaseReady(): boolean {
+  return mongoose.connection.readyState === 1
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  await mongoose.disconnect()
 }

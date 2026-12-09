@@ -1,3 +1,5 @@
 node_modules/
+# the compiled server, rebuilt by "npm run build"
+dist/
 # .env holds your database password, so it must never go to GitHub
 .env

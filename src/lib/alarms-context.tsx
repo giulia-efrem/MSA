@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { AppState } from "react-native"
 
 import { syncAlarms } from "./alarm-service"
-import { syncWakeUps } from "./api"
+import { syncWakeUps, warmUpServer } from "./api"
 import { loadAlarms, loadRecords, saveAlarms, saveRecords } from "./storage"
 import type { Alarm, WakeRecord } from "./types"
 
@@ -52,6 +53,23 @@ export function AlarmsProvider({ children }: { children: ReactNode }) {
     if (!ready) return
     saveRecords(records)
     syncWakeUps(records, alarms)
+  }, [records, alarms, ready])
+
+  // When the app opens: wake the online server up, so it's ready when it's needed.
+  useEffect(() => {
+    if (ready) warmUpServer()
+  }, [ready])
+
+  // When the app comes back to the screen: wake the server again and send anything
+  // that couldn't be sent before (for example while offline).
+  useEffect(() => {
+    if (!ready) return
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return
+      warmUpServer()
+      syncWakeUps(records, alarms)
+    })
+    return () => subscription.remove()
   }, [records, alarms, ready])
 
   const value: AlarmsContextValue = {
