@@ -293,3 +293,35 @@ Two new tests in `src/__tests__/alarm-service.test.ts` cover this.
   (checked on the emulator); the in-app vibration follows the Vibrate setting.
 - `src/components/screen-header.tsx`: one shared header with a 44 px back button for Settings and
   Privacy.
+
+## 2026-12-09 · Phase 4: app tests
+
+- Installed with `npx expo install … -- --save-dev`: `jest-expo` (Expo's Jest setup for SDK 58),
+  `jest`, `@types/jest` and `@testing-library/react-native` (renders screens in a test and taps
+  buttons). Run them with `npm test`.
+- `package.json` has the Jest settings; `jest.setup.js` swaps AsyncStorage for an in-memory one;
+  `jest.global-setup.js` fixes the time zone to Europe/Bucharest (it has summer time), so date
+  tests give the same answer on every laptop and on GitHub.
+- 63 tests in `src/__tests__/`:
+  - `time.test.ts`: next ring time (weekdays, one-time, summer-time changes), 12/24-hour display,
+    "in 17 h 40 min".
+  - `weekdays-score-messages.test.ts`: the weekday numbering for the library (Sunday = 7), the
+    streak, and the wake-up messages.
+  - `alarm-service.test.ts`: what gets scheduled on a pretend phone (repeating, one-time, no stop
+    button, no time limit, unchanged alarms left alone, lost alarms put back, scan without a code
+    falls back to Math, the 30-minute check, preview mode in Expo Go and on iPhone, and the new
+    "interrupted alarm rings again").
+  - `api.test.ts`: the server client against a pretend server (getting a key once, a forgotten key
+    (401) gets a new one, batches of 50, a failed batch is sent next time, "Delete my data").
+  - `onboarding.test.tsx`: the three welcome steps, and location is asked only when "Allow" is
+    tapped.
+- Things that needed sorting out (for whoever touches the tests next):
+  - TypeScript 6 no longer loads `@types/…` packages by itself, so `tsconfig.json` lists
+    `"types": ["jest"]`.
+  - Expo installs its own `fetch` when its modules load, so the API test replaces `fetch` after
+    loading `api.ts`.
+  - A mock made with `jest.doMock` survives `jest.resetModules()`, so the preview-mode tests call
+    `jest.dontMock` first.
+  - Testing Library 14 wants `await render(…)` and `await fireEvent.press(…)`.
+  - ESLint allows `require()` only in test files (tests load a fresh copy of a file after swapping
+    its imports).

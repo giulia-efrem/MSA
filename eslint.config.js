@@ -9,4 +9,9 @@ module.exports = defineConfig([
     // android and ios (made by `npx expo prebuild`, never edited by hand).
     ignores: ['dist/*', 'server/dist/*', 'android/*', 'ios/*'],
   },
+  {
+    // Tests load a fresh copy of a file after swapping its imports, which needs require().
+    files: ['src/__tests__/**', 'jest.*.js'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
 ]);
