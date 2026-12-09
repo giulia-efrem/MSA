@@ -240,3 +240,20 @@ Two problems found and fixed while testing:
    an "Allow" button (Android's own pop-up) until it has asked once, and only after a refusal sends
    you to the settings. The home banner does the same: its button says "Allow notifications" and
    shows the pop-up first, then the settings only if that didn't help.
+
+## 2026-12-09 · Phase 1 fix: two alarms ringing at the same time
+
+Found on the emulator: a one-time Shake alarm at 13:41:00 and a "Still up?" check from an
+earlier alarm at 13:41:29. Both started ringing, the check took over the screen, and after I
+answered the check **nothing rang any more**, although the Shake alarm's task was never done.
+
+Why: the alarm library rings one alarm at a time. A second alarm replaces the first one, and
+finishing the second stops the ringing completely. The first alarm is not finished, it's just
+forgotten (the library still lists it as "ringing").
+
+Fix (`completeAlarm` in `src/lib/alarm-service.ts`, which every "finished" goes through): after
+finishing an alarm, the app looks at the library's list of rings, and any other alarm of ours that
+is still marked "ringing" rings again 2 seconds later (the library's own backup ring,
+`scheduleNativeAlarmBackupAsync`). Two limits so old things stay quiet: a check that already rang
+its 30 minutes is over, and an alarm that started more than 2 hours ago is not brought back.
+Two new tests in `src/__tests__/alarm-service.test.ts` cover this.

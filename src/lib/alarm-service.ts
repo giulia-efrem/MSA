@@ -221,6 +221,37 @@ export async function completeAlarm(nativeId: string): Promise<void> {
   } catch (error) {
     console.warn("[alarms] could not complete the alarm", error)
   }
+  await ringInterruptedAlarms(nativeId)
+}
+
+// How long an interrupted alarm is still worth bringing back. (A check that rang its full 30
+// minutes is over; an alarm from hours ago is no use any more.)
+const RESUME_ALARMS_FOR_MS = 2 * 60 * 60_000
+const RESUME_AFTER_SECONDS = 2
+
+// The phone rings one alarm at a time. If a second alarm starts while one is ringing (say a
+// "Still up?" check while another alarm rings), it takes over, and finishing it stops all ringing,
+// so the first alarm would be silently lost without its task. So after finishing one, any other
+// alarm of ours that started ringing and was never finished rings again a moment later.
+async function ringInterruptedAlarms(finishedId: string, now: number = Date.now()): Promise<void> {
+  const native = getNativeAlarms()
+  if (!native) return
+  try {
+    const occurrences = await native.getAlarmOccurrencesAsync()
+    const interrupted = new Set<string>()
+    for (const o of occurrences) {
+      const target = parseNativeId(o.alarmId)
+      if (o.phase !== "ringing" || o.alarmId === finishedId || !target) continue
+      const limit = target.kind === "check" ? CHECK_RING_MINUTES * 60_000 : RESUME_ALARMS_FOR_MS
+      if (now - o.scheduledFor > limit) continue
+      interrupted.add(o.alarmId)
+    }
+    for (const alarmId of interrupted) {
+      await native.scheduleNativeAlarmBackupAsync(alarmId, RESUME_AFTER_SECONDS)
+    }
+  } catch (error) {
+    console.warn("[alarms] could not check for interrupted alarms", error)
+  }
 }
 
 // Called when the wake-up task is finished (after completeAlarm): forgets the ringing session.
