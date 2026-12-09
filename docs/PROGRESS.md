@@ -303,10 +303,10 @@ Two new tests in `src/__tests__/alarm-service.test.ts` cover this.
   `jest.global-setup.js` fixes the time zone to Europe/Bucharest (it has summer time), so date
   tests give the same answer on every laptop and on GitHub.
 - 63 tests in `src/__tests__/`:
-  - `time.test.ts`: next ring time (weekdays, one-time, summer-time changes), 12/24-hour display,
-    "in 17 h 40 min".
-  - `weekdays-score-messages.test.ts`: the weekday numbering for the library (Sunday = 7), the
-    streak, and the wake-up messages.
+  - `time.test.ts`: next ring time (weekdays, one-time, crossing midnight and the new year,
+    summer-time changes), 12/24-hour display, the "rings in …" countdown and the streak.
+  - `weekdays-score-messages.test.ts`: the weekday numbering for the library (Sunday = 7), sleep
+    grades and the wake-up messages.
   - `alarm-service.test.ts`: what gets scheduled on a pretend phone (repeating, one-time, no stop
     button, no time limit, unchanged alarms left alone, lost alarms put back, scan without a code
     falls back to Math, the 30-minute check, preview mode in Expo Go and on iPhone, and the new
@@ -325,3 +325,18 @@ Two new tests in `src/__tests__/alarm-service.test.ts` cover this.
   - Testing Library 14 wants `await render(…)` and `await fireEvent.press(…)`.
   - ESLint allows `require()` only in test files (tests load a fresh copy of a file after swapping
     its imports).
+
+## 2026-12-09 · Phase 4: GitHub Actions and README
+
+- `.github/workflows/ci.yml` runs on every push and pull request, in two parallel jobs:
+  - **App:** `npm ci`, `npx tsc --noEmit`, `npx expo lint`, `npm test`. (ESLint also looks at
+    the server's source files, so the server's packages are installed too, without running
+    their install scripts.)
+  - **Server:** `npm ci`, `npm run typecheck`, `npm run build`, `npm test` (the tests download a
+    temporary MongoDB by themselves).
+  - Read-only permissions; a newer push cancels the older run on the same branch.
+- Checked that a fresh checkout typechecks: `.expo/types` and `expo-env.d.ts` are not in git
+  (they are made by `expo start`), and `npx tsc --noEmit` still passes without them.
+- `README.md` rewritten for the team: what the app does, "real alarms only on Android, iPhone is
+  the Expo Go preview", how to install the APK, run in Expo Go, build, the server and its routes,
+  all checks, the folder structure, privacy and credits.
