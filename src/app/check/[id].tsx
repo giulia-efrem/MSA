@@ -8,21 +8,13 @@ import { Hills, SkyGradient, Stars } from "@/components/sky"
 import { MathTask } from "@/components/tasks/math-task"
 import { Button } from "@/components/ui"
 import { colors, fonts, space } from "@/constants/theme"
-import {
-  completeAlarm,
-  getPendingWakeCheck,
-  holdRing,
-  nativeIdFor,
-  resolveWakeCheck,
-} from "@/lib/alarm-service"
+import { completeAlarm, getPendingWakeCheck, nativeIdFor, resolveWakeCheck } from "@/lib/alarm-service"
 import { useAlarms } from "@/lib/alarms-context"
 
 // "Still up?": the wake-up check that rings 5 minutes after the task.
-// One easy sum proves you didn't go back to sleep.
+// One easy sum proves you didn't go back to sleep. It keeps ringing loud until it's answered.
 
 type State = "loading" | "asking" | "passed" | "over"
-
-const HOLD_SECONDS = 60 // the ring stays quiet this long while you answer
 
 export default function WakeCheckScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -31,7 +23,7 @@ export default function WakeCheckScreen() {
   const [state, setState] = useState<State>("loading")
 
   // Is this check still waiting for an answer? If not (already answered, or more than
-  // 30 minutes late), make sure it's quiet and say so.
+  // 30 minutes late), make sure it stops ringing and say so.
   useEffect(() => {
     let cancelled = false
     getPendingWakeCheck(id).then(async (check) => {
@@ -40,9 +32,7 @@ export default function WakeCheckScreen() {
         if (!cancelled) setState("over")
         return
       }
-      if (cancelled) return
-      setState("asking")
-      holdRing(nativeId, HOLD_SECONDS)
+      if (!cancelled) setState("asking")
     })
     return () => {
       cancelled = true
@@ -85,12 +75,7 @@ export default function WakeCheckScreen() {
               <Text style={styles.text}>One quick sum and you’re done.</Text>
             </View>
             <View style={styles.task}>
-              <MathTask
-                difficulty="easy"
-                count={1}
-                onActivity={() => holdRing(nativeId, HOLD_SECONDS)}
-                onComplete={answered}
-              />
+              <MathTask difficulty="easy" count={1} onActivity={() => {}} onComplete={answered} />
             </View>
           </>
         ) : null}

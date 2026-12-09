@@ -5,7 +5,7 @@ import type { TaskType } from "./types"
 
 // The alarm that is ringing right now, saved on the phone. If the app is closed in the middle
 // of the task (or the phone kills it), opening it again goes straight back to the same task,
-// with the same start time and the same count of times the alarm came back.
+// with the same start time and the same count of restarts.
 
 export type RingSession = {
   nativeId: string // the native alarm that is ringing, like "alarm-abc123"
@@ -14,7 +14,7 @@ export type RingSession = {
   startedAt: number // when the alarm started ringing (ms since 1970)
   phase: "ringing" | "task"
   task: TaskType | null // the task being done (after any switch to math)
-  comebacks: number // how often the alarm came back because the person stopped
+  restarts: number // how often the person stopped for too long and had to start the task over
 }
 
 const KEY = "wake:session"
@@ -65,8 +65,25 @@ export async function sessionFor(
     startedAt: since ?? now,
     phase: "ringing",
     task: null,
-    comebacks: 0,
+    restarts: 0,
   }
   await saveSession(fresh)
   return fresh
+}
+
+// "Start the task" was pressed on Android's ringing screen, but the app's own ringing screen is
+// already open: when the alarm starts, Android can bring the app forward for a moment, and the
+// app opens its ringing screen then. That screen read the session before, so it's told directly.
+type StartTaskListener = (nativeId: string) => void
+const startTaskListeners = new Set<StartTaskListener>()
+
+export function onStartTaskRequest(listener: StartTaskListener): () => void {
+  startTaskListeners.add(listener)
+  return () => {
+    startTaskListeners.delete(listener)
+  }
+}
+
+export function requestStartTask(nativeId: string): void {
+  for (const listener of startTaskListeners) listener(nativeId)
 }

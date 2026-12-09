@@ -27,7 +27,7 @@ export { IN_EXPO_GO, IS_PREVIEW }
 // Each app alarm can have up to three native alarms, told apart by their id:
 //   alarm-<id>  the alarm itself (repeating, or once)
 //   check-<id>  the "Still up?" check, 5 minutes after the task
-//   test-<id>   a test from the "Test wake-up" button, 1 minute from now
+//   test-<id>   a test from the "Test wake-up" button, 15 seconds from now
 export type AlarmKind = "alarm" | "check" | "test"
 export type NativeTarget = { kind: AlarmKind; alarmId: string; nativeId: string }
 
@@ -185,30 +185,16 @@ export function syncAlarms(alarms: Alarm[], options: ScheduleOptions = {}): Prom
 
 // ---------- While an alarm rings ----------
 
-// Is this native alarm ringing right now (loud, or quiet while the task is being done)?
+// Is this native alarm ringing right now? It rings at full volume and vibrates the whole time,
+// also while the task is being done, until completeAlarm stops it.
 export async function isNativeRinging(nativeId: string): Promise<boolean> {
   const native = getNativeAlarms()
   if (!native) return false
   try {
     const context = await native.getCurrentAlarmContextAsync()
-    return context?.id === nativeId && (context.state === "alerting" || context.state === "held")
+    return context?.id === nativeId && context.state === "alerting"
   } catch {
     return false
-  }
-}
-
-// Quiets the ring for `seconds` while the person works on the task. Called again on every bit
-// of progress. If they stop, the phone brings the full ring back by itself, even if the app is
-// closed. Returns when the ring comes back, or null if nothing native is ringing.
-export async function holdRing(nativeId: string, seconds: number): Promise<number | null> {
-  const native = getNativeAlarms()
-  if (!native) return null
-  try {
-    const result = await native.holdRingAsync(nativeId, { seconds, volume: 0, vibrate: false })
-    return result.held ? (result.resumesAt ?? Date.now() + seconds * 1000) : null
-  } catch (error) {
-    console.warn("[alarms] could not hold the ring", error)
-    return null
   }
 }
 
@@ -277,8 +263,7 @@ export async function getLaunchAlarm(): Promise<LaunchTarget | null> {
   try {
     const handoff = await native.getPendingNativeAlarmHandoffAsync()
     const context = handoff ? null : await native.getCurrentAlarmContextAsync()
-    const ringing = context && (context.state === "alerting" || context.state === "held")
-    const nativeId = handoff?.alarmId ?? (ringing ? context.id : undefined)
+    const nativeId = handoff?.alarmId ?? (context?.state === "alerting" ? context.id : undefined)
     if (!nativeId) return null
     const target = parseNativeId(nativeId)
     if (!target) {
@@ -369,8 +354,8 @@ export async function takeMissedWakeChecks(now: number = Date.now()): Promise<st
 
 // ---------- Testing ----------
 
-// "Test wake-up" in the Android app: a real one-off alarm, 1 minute from now.
-export async function scheduleTestAlarm(alarm: Alarm, seconds = 60): Promise<Date> {
+// "Test wake-up" in the Android app: a real one-off alarm, 15 seconds from now.
+export async function scheduleTestAlarm(alarm: Alarm, seconds = 15): Promise<Date> {
   const at = new Date(Date.now() + seconds * 1000)
   const native = getNativeAlarms()
   if (native) await native.scheduleAlarmAsync(nativeAlarmInput(alarm, "test", { at }))

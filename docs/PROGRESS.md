@@ -6,7 +6,33 @@ The newest summary goes at the top once everything is finished.
 
 ---
 
-## Final summary (2026-12-09)
+## Latest summary (2026-12-09, after your Android test)
+
+You tested the Android app and asked for 4 changes. All of them are done, tested on the
+emulator and pushed to `android-alarms`:
+
+1. **Loud until the task is done.** The alarm no longer goes quiet while you solve the task: it
+   rings at full volume and vibrates until the task (or the "Still up?" sum) is finished. If you
+   stop for too long (30 s for Math), you start the task over. Every text says so now, for
+   example "Keep going. If you stop for 29 s, you start over."
+2. **The lock-screen ringing screen looks like the app:** the morning sky, a sun rising behind
+   dark hills, the big time and "Time to get up" in Sora, and an orange **Start the task**
+   button. The same for "Still up?" with an **Answer** button. It still does everything it did.
+3. **The pink line on the home screen is gone.** Android made the landscape drawing 1 pixel too
+   small, so the pink sky behind it showed. The drawing now reaches 1 dp past the edges.
+4. **"Test wake-up" rings after 15 seconds** ("Lock your phone now, it rings in 15 seconds.").
+5. **Extra, found while testing:** "Start the task" on the lock screen now always opens the
+   sums, also when the app was still open in the background (before, you sometimes had to tap
+   "Start task" a second time).
+
+All checks pass (78 app tests, 22 server tests, types, lint). Screenshots 22 to 28 are in
+`docs/screenshots/`. New cloud build: started after this commit, link below when it is finished.
+The details are in the last entry of this file. What's left for you is in `docs/GIULIA-TODO.md`.
+
+## Summary of the first round (2026-12-09)
+
+This is the summary written before your Android test. One thing in it changed since: the alarm
+no longer goes quiet during the task (see the summary above).
 
 **Where it stands:** everything in `FINISH-PLAN.md` that can be done from the laptop is done, on
 the branch `android-alarms` (pushed to GitHub). The rest needs you and a real phone, in order:
@@ -17,8 +43,8 @@ of it is in `docs/GIULIA-TODO.md`.
 
 - **Real alarms on Android.** They ring at the exact minute with the app closed and the screen
   off, full screen over the lock screen, with no stop or snooze button. Only finishing the task
-  stops them. While you solve it the alarm is quiet; stop for 30 seconds and it comes back. The
-  back button does nothing on the ringing and task screens.
+  stops them. It keeps ringing loud while you solve it; stop for 30 seconds and you start over.
+  The back button does nothing on the ringing and task screens.
 - **Repeating and one-time alarms.** A repeating alarm moves to its next day after ringing; a
   one-time alarm switches itself off.
 - **"Still up?" check** 5 minutes after the task: one easy sum. If two alarms ring at the same
@@ -77,7 +103,7 @@ of it is in `docs/GIULIA-TODO.md`.
 | Item | Status |
 | --- | --- |
 | Rings with the screen off and the app closed | ✅ emulator; real phone: Giulia's test |
-| Can't be stopped without the task; stopping halfway brings it back | ✅ |
+| Can't be stopped without the task; stopping halfway means starting over | ✅ |
 | Repeating alarms on the right days; one-time alarms switch off | ✅ tests + emulator |
 | Wake-up check rings 5 minutes later | ✅ |
 | Alarms survive a restart | ✅ emulator (`adb reboot`) |
@@ -562,3 +588,172 @@ I can't run Expo Go on an iPhone from this laptop; that's in Giulia's to-do list
   the emulator, so the test "install the cloud APK on a phone that never had the app" wasn't done
   here. The real-phone test does it.
 
+## 2026-12-09 · After Giulia's Android test: 4 fixes
+
+Giulia tested the Android app and asked for four changes. All on `android-alarms`.
+
+### 1. The alarm keeps ringing loud during the task
+
+**Before:** while you did the task, the app asked the alarm library to "hold" the ring
+(`holdRing()` with volume 0 and no vibration). The alarm went quiet and only came back if you
+stopped for 30 seconds.
+
+**Now:** the alarm rings at full volume and vibrates the whole time, from the first second until
+the task (or the "Still up?" sum) is finished. Nothing quiets it any more.
+
+- `src/lib/alarm-service.ts`: `holdRing()` is gone. `isNativeRinging` and `getLaunchAlarm` only
+  look for the "alerting" state (the "held" state can't happen any more).
+- `src/lib/use-ring.ts`: the "start over" rule stays, but it's now a simple timer in the app:
+  every bit of progress gives you the task's full time again (`IDLE_SECONDS`: 30 s for Math and
+  Memory, 20 s for Shake, 2 min for Scan). If it runs out, you're back on the ringing screen and
+  start the task over. In Expo Go (no real alarm) the app's own vibration now also keeps going
+  during the task, like the real alarm.
+- `src/app/check/[id].tsx`: the "Still up?" check no longer holds the ring for 60 s.
+- Texts changed:
+  - task screen: "The alarm comes back in 29 s if you stop." → "Keep going. If you stop for 29 s,
+    you start over."
+  - ringing screen after stopping: "You stopped, so the alarm is back." → "You stopped, so you
+    start over."
+  - welcome screen: "…if you stop halfway, the alarm comes back." → "There's no snooze: it keeps
+    ringing until the task is done, and if you stop halfway, you start over."
+  - README, GIULIA-TODO (the real-phone test steps) and code comments.
+  - Renamed in the code: `comebacks` → `restarts`, `cameBack` → `startedOver`.
+- **Decision:** `FINISH-PLAN.md` (the original brief) still says "Ring hold during a task:
+  holdRingAsync". I left that file as it was, because it's the brief; this entry replaces that
+  decision. The older entries below in this log also describe the quiet hold, because that's how it
+  worked on the day they were written.
+- **Tests:** a new `src/__tests__/use-ring.test.ts` (4 tests): the phone's alarm is never quieted
+  during the task, stopping for longer than the idle time sends you back to start over, each bit of
+  progress gives the full time again, and in Expo Go the app vibrates until the task is done.
+  `alarm-service.test.ts`: the `holdRing` check is replaced, plus two new tests.
+
+### 2. The lock-screen ringing screen looks like the app
+
+**Before:** over the lock screen, Android showed the alarm library's own screen
+(`AlarmSchedulerRingActivity.kt`): plain black, white system font, a white button, and the time
+always in 24-hour format.
+
+**Now:** it looks like the app's ringing screen (`src/app/ring/[id].tsx`):
+
+- the morning sky gradient (`sky.morning` from `src/constants/theme.ts`),
+- the sun (`colors.dawn` with its soft glow) slowly rising behind the two dark hills from
+  `src/components/sky.tsx`, over the dark ground, with the same sizes as the app's screen,
+- the date, the big light time (Sora Light, 96), following the phone's 12 or 24-hour setting with a
+  small "AM"/"PM" like the app, and the title ("Time to get up", or "Still up?") in Sora SemiBold,
+- the task ("Task: Math") above a full-width `colors.dawn` button with `colors.dawnInk` text in
+  Sora SemiBold: "Start the task", or "Answer" for the "Still up?" check.
+
+Everything it did before still works the same way: it shows over the lock screen, turns the screen
+on, ignores the Back button, and the button hands off to the app (which opens the task).
+
+How:
+
+- The change is in the library's Kotlin file, so it's added to our existing patch
+  `patches/react-native-alarm-scheduler+1.1.1.patch` (made with `patch-package`). The patch now has
+  two changes: the notification button fix from before, and this screen.
+- The Kotlin code stays small: the texts and button are normal Android views, and one small
+  `MorningScene` view draws the sky, sun, hills and ground (the hills use the same curve numbers as
+  `sky.tsx`). The sun's rise is a 45-second animation; with Android's "Remove animations" setting
+  it is simply in place.
+- **Fonts:** the `expo-font` config plugin in `app.json` copies `Sora_300Light.ttf` and
+  `Sora_600SemiBold.ttf` (from `@expo-google-fonts/sora`) into the Android app
+  (`android/app/src/main/assets/fonts/`; checked in the plugin's code, the docs don't say where).
+  The screen loads them with `Typeface.createFromAsset`; if a file were missing it uses the phone's
+  own sans-serif. Only these two weights are embedded, because only they are used on that screen;
+  the rest of the app still loads Sora as before (that also works in Expo Go).
+- **Patch check:** I applied the new patch to a freshly downloaded copy of the library (like
+  `npm ci` does on GitHub and EAS): it applies cleanly and gives exactly the same code.
+
+### 3. The thin pink line on the home screen
+
+**What it was:** a 1-pixel line across the screen at the bottom edge of the hero scene, plus a
+fainter one down the right edge next to the hills. On the emulator the line's color was `#A46370`,
+exactly the bottom color of the sky gradient.
+
+**Why:** the landscape (hills, trees, cabin) is one SVG drawing sized to cover the bottom of the
+scene: 411.43 × 308.57 dp on a Pixel 8. In real pixels that is 1079.99… × 809.99…, and Android
+gives a view a whole number of pixels, rounding down: the drawing became 1079 × 809 instead of
+1080 × 810 (I checked with Android's "Show layout bounds"). It also shrank its picture a little to
+fit. So the last row and the last column of the scene showed the sky gradient behind it, which is
+pink near the horizon. iPhone draws at fractional sizes, so it never had the line.
+
+**Fix** (`src/components/home-scene.tsx`): the drawing is made 1 dp bigger (`BLEED`), so it
+reaches past the bottom and right edges, and `preserveAspectRatio="none"` makes it fill its box
+exactly. The extra dp is off the screen on the right and under the next section (the same dark
+color) at the bottom, so nothing else changes. The ringing screens already did the same thing
+(their hills overlap the ground by 1 dp).
+
+### 4. "Test wake-up" rings after 15 seconds
+
+`scheduleTestAlarm` now rings 15 seconds ahead (it was 60), and the message says "Lock your phone
+now, it rings in 15 seconds." `GIULIA-TODO.md` (steps 5 and 8) says 15 seconds too. A new test
+checks the test alarm is a one-off alarm 15 seconds ahead.
+
+### Tests on the emulator (Pixel 8, Android 15)
+
+I built the release app on this laptop (`npx expo prebuild`, then
+`.\gradlew app:assembleRelease "-PreactNativeArchitectures=x86_64"`, 6 minutes) and installed it.
+adb refused to install it over the cloud build ("signatures don't match": the cloud build and the
+local one are signed with different keys), so I uninstalled the app first, as you said. The two
+Sora files are inside the app (`assets/fonts/`).
+
+- **Pink line:** gone. The last row of the scene is now the dark ground color (`#10132B`) and the
+  right edge shows the hills, not the sky. Screenshot 22 (home) and 23 (the edge, 6× bigger:
+  before on top, after below).
+- **Test wake-up:** the message says "Lock your phone now, it rings in 15 seconds." (screenshot
+  24), and with the screen locked it rang 15 seconds later.
+- **A full real alarm with the screen locked:** I set an alarm for 5:24 PM, closed the app in the
+  background (`am kill`, like Android does to save memory), and locked the screen.
+  - At 17:24:01 the screen turned on and showed the new ringing screen over the lock screen
+    (screenshot 25, after the sun has risen). The Back button did nothing.
+  - Loud the whole time: Android's own reports showed the alarm sound playing (MediaPlayer
+    "started") at full alarm volume (7 of 7, 0 dB) and the vibration "running", on the ringing
+    screen, on the task screen, and after each correct answer.
+  - "Start the task" opened the app's task screen: "Keep going. If you stop for 10 s, you start
+    over." (the app took 20 s to start, and that time counts).
+  - I stopped touching it: the app went back to the ringing screen with "You stopped, so you start
+    over." (screenshot 27), still loud. The task started over with new sums.
+  - Each correct answer gave the full time again: "Keep going. If you stop for 29 s, you start
+    over." (screenshot 26).
+  - After the third sum: the sound and vibration stopped, the app showed "You're up", and Android
+    had the "Still up?" check set for 5 minutes later. The repeating alarm moved to tomorrow, 5:24 PM.
+- **"Still up?" check:** at 17:31:32 it rang over the locked screen with the same look, the title
+  "Still up?", "One quick question to prove you're up" and an **Answer** button (screenshot 28).
+  It stayed loud and vibrating on the sum screen and after a wrong answer, and stopped after the
+  right one ("Still up. Nice.").
+- **24-hour time:** with the phone set to 24-hour time, the lock screen shows "17:33" without
+  AM/PM. Its digits have the same fixed width as the app's own ringing screen.
+
+### 5. Extra fix found while testing: "Start the task" with the app still open
+
+**What happened:** I tapped "Test wake-up", locked the phone while the app was still open, and
+tapped "Start the task" when it rang. The app opened its own ringing screen, so I had to tap
+"Start task" a second time. With the app closed (the real alarm above), it went straight to the
+sums.
+
+**Why** (from Android's activity log): when the alarm starts, Android briefly brings back the app
+that was open last (for about 0.1 s) before it shows the ringing screen over the lock screen. In
+that moment the app saw a ringing alarm and opened its own ringing screen, which reads the saved
+session once ("ringing"). When "Start the task" was tapped later, the app saved "task" in the
+session, but the screen that was already open didn't read it again. This was already like that
+before today's changes; it's not caused by them.
+
+**Fix:** `src/lib/session.ts` has a small signal, `requestStartTask`. The code that handles
+"Start the task" (`use-alarm-launch.ts`) still saves the session and now also sends this signal,
+and the ringing screen (`use-ring.ts`) listens for it and starts the task. A new test checks that
+the signal starts the task, and that a signal for another alarm does nothing.
+
+**Tested on the emulator** with a new release build: the same case (the activity log again shows
+Android bringing the app back for a moment) now goes straight from "Start the task" to the sums,
+and finishing them stops the alarm.
+
+### Checks
+
+- `npx tsc --noEmit`: no errors. `npx expo lint`: no problems.
+- App tests (Jest): **78 passed** (7 files; 71 before this round, plus 7 new ones).
+- Server (`server/`): `npm run typecheck` and `npm run build` OK, **22 tests passed**.
+- `npx expo-doctor`: 19 of 20. The one warning: Expo now expects `react-native` 0.88.2, we have
+  0.88.1. That patch came out after the first round (back then it was 20 of 20). **Decision:** I
+  didn't update it now, because it changes the native app that I tested above, and it has nothing
+  to do with the four fixes. To do it later as its own step: `npx expo install --fix`, then build
+  and test again.

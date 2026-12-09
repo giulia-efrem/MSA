@@ -65,6 +65,17 @@
           "name": "wakeup_chime"
         }
       ],
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              "./node_modules/@expo-google-fonts/sora/300Light/Sora_300Light.ttf",
+              "./node_modules/@expo-google-fonts/sora/600SemiBold/Sora_600SemiBold.ttf"
+            ]
+          }
+        }
+      ],
       "expo-localization",
       "expo-image",
       "expo-status-bar",

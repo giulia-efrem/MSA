@@ -117,11 +117,11 @@ export default function AlarmEditorScreen() {
       router.replace({ pathname: "/ring/[id]", params: { id: draft.id, test: "1" } })
       return
     }
-    // The Android app: a real alarm, 1 minute from now, exactly like a real morning.
+    // The Android app: a real alarm, 15 seconds from now, exactly like a real morning.
     try {
-      await scheduleTestAlarm(draft, 60)
+      await scheduleTestAlarm(draft)
       router.back()
-      Alert.alert("Test alarm set", "Lock your phone, it rings in 1 minute.")
+      Alert.alert("Test alarm set", "Lock your phone now, it rings in 15 seconds.")
     } catch {
       Alert.alert("Couldn’t set the test alarm", "Check that alarms are allowed in the phone’s settings.")
     }

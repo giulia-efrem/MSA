@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 import { AppState } from "react-native"
 
 import { clearLaunchHandoff, getLaunchAlarm, IS_PREVIEW, type LaunchTarget } from "./alarm-service"
-import { saveSession, sessionFor } from "./session"
+import { requestStartTask, saveSession, sessionFor } from "./session"
 
 // When a real alarm rings, Android shows its ringing screen, and its button opens this app.
 // This hook then opens the right screen: the task for an alarm, "Still up?" for a check.
@@ -21,7 +21,10 @@ async function openRingingAlarm(currentPath: () => string): Promise<void> {
   // If "Start the task" was pressed on the ringing screen, the task opens straight away.
   if (target.kind !== "check") {
     const session = await sessionFor(target, target.since)
-    if (target.tapped && session.phase !== "task") await saveSession({ ...session, phase: "task" })
+    if (target.tapped && session.phase !== "task") {
+      await saveSession({ ...session, phase: "task" })
+      requestStartTask(target.nativeId) // in case the app's ringing screen is already open
+    }
   }
   if (currentPath() !== pathFor(target)) {
     if (target.kind === "check") {

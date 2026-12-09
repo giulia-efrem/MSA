@@ -20,17 +20,19 @@ Real alarms on Android, plus everything from `FINISH-PLAN.md`. Full diary in `do
 **What changes**
 - Android: real alarms with `react-native-alarm-scheduler`. They ring with the app closed, the
   screen off and after a restart, full screen over the lock screen, with no stop or snooze button.
-  Only finishing the task stops them; if you stop halfway, the ring comes back.
+  They keep ringing loud and vibrating until the task is finished; if you stop halfway, you start
+  the task over. The lock-screen ringing screen looks like the app (sky, sun, Sora font).
 - "Still up?" wake-up check 5 minutes after the task (one easy sum), counted on "Your mornings".
 - Onboarding (3 steps), permission banner, battery tip, settings screen (default task and
   difficulty, vibration, delete my data, privacy page, version, credits).
 - 12/24-hour time from the phone's setting, "Next alarm" label, accessibility labels and
   announcements for TalkBack.
 - If two alarms ring at the same time, the one that was interrupted rings again afterwards.
-- A one-line fix to the alarm library (`patches/`, applied by `patch-package`): the button on the
-  alarm notification now works on Android 12+ when the phone is unlocked.
+- Two small changes to the alarm library (`patches/`, applied by `patch-package`): the button on
+  the alarm notification works on Android 12+ when the phone is unlocked, and the lock-screen
+  ringing screen has the app's look.
 - New icon and splash, EAS project and build profiles (`eas.json`).
-- Tests: 71 app tests (Jest) and 22 server tests; GitHub Actions runs types, lint and tests.
+- Tests: 78 app tests (Jest) and 22 server tests; GitHub Actions runs types, lint and tests.
 - iPhone stays an Expo Go preview, exactly as before.
 
 **After merging:** the online server on Render must be updated from `main`, otherwise the
@@ -84,17 +86,21 @@ saver, vibration, a real camera). Do this once on a real Android phone:
 3. **Main test:** create an alarm **2 minutes from now** (task Math), save, press the power
    button to lock the phone, put it down and wait.
    - ✅ It rings at the right minute, the screen turns on and shows "Time to get up" full
-     screen over the lock screen.
+     screen over the lock screen, in the app's look: morning sky, a sun behind dark hills, the
+     big time, and an orange **Start the task** button.
    - ✅ There's no "Stop" or "Snooze" button, only "Start the task".
-   - ✅ Tap it and do the sums. While you're solving, the alarm is quiet.
-   - ✅ Stop touching the phone for 30 seconds: the alarm comes back.
+   - ✅ Tap it and do the sums. The alarm keeps ringing loud and vibrating while you solve.
+   - ✅ Stop touching the phone for 30 seconds: you're back on the ringing screen ("You stopped,
+     so you start over.") and have to start the sums again.
    - ✅ Finish the sums: it stops for good and shows "You're up".
-4. **Wake-up check:** wait 5 minutes after finishing. ✅ "Still up?" rings; answer the one sum
-   and it stops.
-5. **Each task once** (the "Test wake-up" button in an alarm rings 1 minute later, lock the
-   phone after tapping it):
+4. **Wake-up check:** wait 5 minutes after finishing. ✅ "Still up?" rings (same look, with an
+   **Answer** button); it keeps ringing while you answer the one sum, and stops once it's right.
+5. **Each task once** (the "Test wake-up" button in an alarm rings 15 seconds later, so lock the
+   phone right after tapping it):
    - ✅ Memory: repeat the lit tiles.
-   - ✅ Shake: shake until the bar is full.
+   - ✅ Shake: shake until the bar is full. Also put the phone flat on a table for a few seconds
+     during the Shake task: the counter must **not** go up from the alarm's vibration alone.
+     (The emulator can't vibrate, so I couldn't check this.)
    - ✅ **Scan:** first open the alarm, choose Scan, tap **Register a code** and scan your
      printed code. Then test: the alarm only stops when you scan **that** code.
 6. **Restart test:** set an alarm 3 minutes ahead, restart the phone, don't open the app.
@@ -102,7 +108,7 @@ saver, vibration, a real camera). Do this once on a real Android phone:
 7. **App closed test:** set an alarm 2 minutes ahead, then swipe the app away from the recent
    apps list. ✅ It still rings.
 8. **Phone in use test:** tap "Test wake-up" in an alarm, then open another app (for example
-   the browser) and keep the phone unlocked. After 1 minute the alarm shows as a notification at
+   the browser) and keep the phone unlocked. After 15 seconds the alarm shows as a notification at
    the top of the screen instead of full screen. ✅ Tapping its **Start the task** button opens
    the ringing screen. (This button did nothing before the fix; see `docs/PROGRESS.md`.)
 

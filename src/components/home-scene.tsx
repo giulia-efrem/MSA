@@ -18,6 +18,10 @@ const NATIVE = Platform.OS !== "web"
 const ART_W = 400
 const ART_H = 300
 const HORIZON_Y = 112 // where the far hills meet the sky, on that canvas
+// Android gives a drawing a whole number of pixels and can round its size down: the landscape came
+// out 1 px too short and too narrow, and a line of sky (pink at the horizon) showed along its
+// bottom and right edge. So it's drawn this many dp bigger, past the edges, where nobody sees it.
+const BLEED = 1
 
 type Props = {
   sky: SkyState
@@ -75,9 +79,10 @@ export function HomeScene({ sky, weather, coords, width, height, skyTop, groundC
       </View>
 
       <Svg
-        width={ART_W * scale}
-        height={ART_H * scale}
+        width={ART_W * scale + BLEED}
+        height={ART_H * scale + BLEED}
         viewBox={`0 0 ${ART_W} ${ART_H}`}
+        preserveAspectRatio="none" // fill the whole box, so no edge is left empty
         style={{ position: "absolute", left: artLeft, top: artTop }}
       >
         <Defs>

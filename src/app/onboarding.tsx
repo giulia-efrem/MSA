@@ -100,7 +100,8 @@ function Welcome() {
         ))}
       </View>
       <Text style={styles.text}>
-        There’s no snooze, and if you stop halfway, the alarm comes back. That’s the point.
+        There’s no snooze: it keeps ringing until the task is done, and if you stop halfway, you start
+        over. That’s the point.
       </Text>
     </View>
   )

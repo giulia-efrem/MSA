@@ -12,6 +12,8 @@ function fakePhone() {
   const permissions = { canScheduleExactAlarms: true }
   // What has rung: the library keeps one record per ring ("occurrence").
   const occurrences: Occurrence[] = []
+  // What is ringing right now (null: nothing).
+  const ringing: { current: { id: string; state: string } | null } = { current: null }
   const native = {
     alarms,
     permissions,
@@ -30,6 +32,8 @@ function fakePhone() {
     }),
     getAlarmOccurrencesAsync: jest.fn(async () => occurrences.map((o) => ({ ...o }))),
     scheduleNativeAlarmBackupAsync: jest.fn(async (alarmId: string) => ({ alarmId, scheduled: true })),
+    ringing,
+    getCurrentAlarmContextAsync: jest.fn(async () => ringing.current),
   }
   return native
 }
@@ -198,6 +202,23 @@ describe("syncAlarms in the Android app", () => {
     expect(phone.scheduleNativeAlarmBackupAsync).not.toHaveBeenCalled()
   })
 
+  it("rings a test alarm 15 seconds from now, once", async () => {
+    const before = Date.now()
+    const at = await service.scheduleTestAlarm(alarm())
+    expect(at.getTime() - before).toBeGreaterThanOrEqual(15_000)
+    expect(at.getTime() - before).toBeLessThan(16_000)
+    const input = phone.alarms.get("test-a1")
+    expect(input?.timestamp).toBe(at.getTime())
+    expect(input?.weekdays).toBeUndefined()
+  })
+
+  it("knows an alarm is ringing only while the phone says it's alerting", async () => {
+    expect(await service.isNativeRinging("alarm-a1")).toBe(false)
+    phone.ringing.current = { id: "alarm-a1", state: "alerting" }
+    expect(await service.isNativeRinging("alarm-a1")).toBe(true)
+    expect(await service.isNativeRinging("check-a1")).toBe(false)
+  })
+
   it("reads native ids back", () => {
     expect(service.parseNativeId("check-abc-123")).toEqual({ kind: "check", alarmId: "abc-123", nativeId: "check-abc-123" })
     expect(service.parseNativeId("something-else")).toBeNull()
@@ -239,7 +260,7 @@ describe("preview mode", () => {
     const service = loadWith({ os: "ios", expoGo: false })
     expect(service.IS_PREVIEW).toBe(true)
     await service.syncAlarms([alarm()])
-    expect(await service.holdRing("alarm-a1", 30)).toBeNull()
+    expect(await service.isNativeRinging("alarm-a1")).toBe(false)
     expect(await service.getLaunchAlarm()).toBeNull()
     expect(library.default.scheduleAlarmAsync).not.toHaveBeenCalled()
   })

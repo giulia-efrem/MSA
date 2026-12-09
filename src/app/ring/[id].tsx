@@ -61,7 +61,7 @@ export default function RingScreen() {
   const [grade, setGrade] = useState<number | null>(null) // your 1 to 10 sleep grade
   const [rise] = useState(() => new Animated.Value(0))
 
-  // Which task, the "comes back if you stop" timer, and the phone's real alarm (use-ring.ts).
+  // Which task, the "start over if you stop" timer, and the phone's real alarm (use-ring.ts).
   // An impossible task (like scanning without a code) has already switched to math here.
   const ring = useRing({ alarm, alarmId: id, kind: isTest ? "test" : "alarm" })
   const { phase, setPhase, task, ringing } = ring
@@ -270,9 +270,9 @@ export default function RingScreen() {
             <Text style={styles.ringLabel}>{alarm.label || "Time to get up"}</Text>
             {sunText ? <Text style={styles.ringSun}>{sunText}</Text> : null}
             {weatherText ? <Text style={styles.ringSun}>{weatherText}</Text> : null}
-            {ring.cameBack ? (
+            {ring.startedOver ? (
               <Text style={styles.ringBack} accessibilityLiveRegion="assertive">
-                You stopped, so the alarm is back.
+                You stopped, so you start over.
               </Text>
             ) : null}
           </View>
@@ -318,7 +318,7 @@ export default function RingScreen() {
               ]}
             />
           </View>
-          <Text style={styles.idleText}>The alarm comes back in {remaining} s if you stop.</Text>
+          <Text style={styles.idleText}>Keep going. If you stop for {remaining} s, you start over.</Text>
           {switchButton}
         </View>
         <View style={styles.taskBody}>
