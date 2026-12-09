@@ -22,6 +22,18 @@ export type WakeRecord = {
   sleep?: number // how you graded your sleep, 1 to 10 (empty if you skipped it)
   alarmTime?: string // the time the alarm was set for, like "07:00", kept even if the alarm is deleted
   task?: TaskType // the task that stopped it
+  wakeCheck?: WakeCheckResult // how the "Still up?" check 5 minutes later went (empty if there was none)
+}
+
+// "passed": you answered the "Still up?" question. "missed": nobody answered it within 30 minutes.
+export type WakeCheckResult = "passed" | "missed"
+
+// Your preferences from the Settings screen, saved on the phone.
+export type Settings = {
+  onboarded: boolean // the welcome screens were shown once
+  defaultTask: TaskType // the task new alarms start with
+  defaultDifficulty: Difficulty
+  vibration: boolean // vibrate while the alarm rings
 }
 
 // Every task screen receives these props from the ringing screen.

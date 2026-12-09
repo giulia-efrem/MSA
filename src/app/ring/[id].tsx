@@ -24,18 +24,17 @@ import { Hills, Moon, SkyGradient, Stars, Sun } from "@/components/sky"
 import { Button } from "@/components/ui"
 import { WeatherLayer } from "@/components/weather-layer"
 import { colors, fonts, ground, radius, space } from "@/constants/theme"
-import { IS_PREVIEW, scheduleWakeCheck, stopRinging } from "@/lib/alarm-service"
+import { completeAlarm, IS_PREVIEW, scheduleWakeCheck, stopRinging } from "@/lib/alarm-service"
 import { useAlarms } from "@/lib/alarms-context"
 import { useCoords } from "@/lib/location"
 import { pickWakeMessage } from "@/lib/messages"
 import { gradeReply, gradeWord } from "@/lib/score"
 import { beforeSunrise, skyAt, skyPoint, sunNote } from "@/lib/sun"
-import { DIFFICULTIES, IDLE_SECONDS, taskInfo } from "@/lib/tasks"
-import { currentStreak, formatDuration, formatLongDate, formatTime } from "@/lib/time"
-import type { TaskType } from "@/lib/types"
+import { DIFFICULTIES, taskInfo } from "@/lib/tasks"
+import { currentStreak, displayTime, formatDuration, formatLongDate, formatTime, timeParts } from "@/lib/time"
+import { useRing } from "@/lib/use-ring"
 import { greySky, useWeather, weatherMood } from "@/lib/weather"
 
-type Phase = "ringing" | "task" | "done"
 type Result = { seconds: number; checkAt: Date | null; message: string; finishedAt: string }
 
 const secondsSince = (start: number) => Math.max(1, Math.round((Date.now() - start) / 1000))
@@ -56,22 +55,15 @@ export default function RingScreen() {
   const coords = useCoords()
   const weather = useWeather(coords)
 
-  const [phase, setPhase] = useState<Phase>("ringing")
-  const [startedAt] = useState(() => Date.now())
   const [now, setNow] = useState(() => new Date())
-  const [lastActivity, setLastActivity] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
   const [grade, setGrade] = useState<number | null>(null) // your 1 to 10 sleep grade
   const [rise] = useState(() => new Animated.Value(0))
 
-  // A scan alarm without a code falls back to math, so it can still be stopped.
-  const task: TaskType = alarm?.task === "scan" && !alarm.scanCode ? "math" : (alarm?.task ?? "math")
-
-  // If the person stops making progress during the task, the alarm comes back.
-  const idleLimit = IDLE_SECONDS[task]
-  const idleFor = Math.max(0, Math.floor((now.getTime() - lastActivity) / 1000))
-  const timedOut = phase === "task" && idleFor >= idleLimit
-  const ringing = phase === "ringing" || timedOut
+  // Which task, the "comes back if you stop" timer, and the phone's real alarm (use-ring.ts).
+  // An impossible task (like scanning without a code) has already switched to math here.
+  const ring = useRing({ alarm, alarmId: id, kind: isTest ? "test" : "alarm" })
+  const { phase, setPhase, task, ringing } = ring
 
   // Clock tick, once per second.
   useEffect(() => {
@@ -79,12 +71,13 @@ export default function RingScreen() {
     return () => clearInterval(timer)
   }, [])
 
-  // Vibrate in a loop while ringing. (A real alarm sound comes with the native alarm library.)
+  // Vibrate in a loop while ringing, but only when the phone's real alarm isn't ringing
+  // (in Expo Go, or as a backup), so it never rings twice.
   useEffect(() => {
-    if (!ringing) return
+    if (!ring.vibrateInApp) return
     Vibration.vibrate([0, 800, 600], true)
     return () => Vibration.cancel()
-  }, [ringing])
+  }, [ring.vibrateInApp])
 
   // Block the Android back button until the task is done.
   useEffect(() => {
@@ -117,19 +110,13 @@ export default function RingScreen() {
     }
   }, [ringing, rise])
 
-  function startTask() {
-    setLastActivity(Date.now())
-    setPhase("task")
-  }
-
-  function markActivity() {
-    setLastActivity(Date.now())
-  }
+  const markActivity = ring.markActivity
 
   async function finish() {
-    if (!alarm) return
-    const seconds = secondsSince(startedAt)
+    if (!alarm || phase === "done") return
+    const seconds = secondsSince(ring.startedAt)
     setPhase("done")
+    await completeAlarm(ring.nativeId) // the only thing that stops the phone's real alarm
     await stopRinging(alarm.id)
 
     const finishedAt = new Date()
@@ -145,7 +132,7 @@ export default function RingScreen() {
 
     // One-time alarms switch themselves off after ringing.
     if (!isTest && alarm.days.length === 0) saveAlarm({ ...alarm, enabled: false })
-    const checkAt = alarm.wakeCheck ? await scheduleWakeCheck(alarm) : null
+    const checkAt = alarm.wakeCheck ? await scheduleWakeCheck(alarm, 5, record.finishedAt) : null
     const message = await pickWakeMessage({
       hour: alarm.hour,
       minute: alarm.minute,
@@ -170,16 +157,25 @@ export default function RingScreen() {
     else router.replace("/")
   }
 
+  // Never leave a ringing alarm without a way out: closing this also stops the real alarm.
+  async function closeMissing() {
+    await completeAlarm(ring.nativeId)
+    await stopRinging(id)
+    close()
+  }
+
   if (!ready) return <View style={styles.screen} />
 
   if (!alarm) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
         <Text style={styles.doneText}>This alarm no longer exists.</Text>
-        <Button label="Close" variant="secondary" onPress={close} />
+        <Button label="Close" variant="secondary" onPress={closeMissing} />
       </SafeAreaView>
     )
   }
+
+  if (!ring.loaded) return <View style={styles.screen} />
 
   const info = taskInfo(task)
   const difficultyLabel = DIFFICULTIES.find((d) => d.value === alarm.difficulty)?.label ?? ""
@@ -204,6 +200,20 @@ export default function RingScreen() {
       top: horizon - point.y * (horizon - skyTop) - size / 2,
     }
   }
+
+  const clock = timeParts(now.getHours(), now.getMinutes())
+
+  // After 10 minutes of ringing, a way out for anyone who really can't do their task.
+  const switchButton = ring.canSwitchToMath ? (
+    <Pressable
+      onPress={ring.switchToMath}
+      accessibilityRole="button"
+      hitSlop={8}
+      style={({ pressed }) => [styles.switchButton, pressed && styles.gradeButtonPressed]}
+    >
+      <Text style={styles.switchText}>Can’t do this task? Switch to Math</Text>
+    </Pressable>
+  ) : null
 
   // ---------- Ringing ----------
   if (ringing) {
@@ -251,12 +261,17 @@ export default function RingScreen() {
           </View>
 
           <View style={styles.ringCenter}>
-            <Text style={styles.ringTime}>{formatTime(now.getHours(), now.getMinutes())}</Text>
+            <Text style={styles.ringTime}>
+              {clock.time}
+              {clock.period ? <Text style={styles.ringPeriod}> {clock.period}</Text> : null}
+            </Text>
             <Text style={styles.ringLabel}>{alarm.label || "Time to get up"}</Text>
             {sunText ? <Text style={styles.ringSun}>{sunText}</Text> : null}
             {weatherText ? <Text style={styles.ringSun}>{weatherText}</Text> : null}
-            {timedOut ? (
-              <Text style={styles.ringBack}>You stopped, so the alarm is back.</Text>
+            {ring.cameBack ? (
+              <Text style={styles.ringBack} accessibilityLiveRegion="assertive">
+                You stopped, so the alarm is back.
+              </Text>
             ) : null}
           </View>
 
@@ -267,7 +282,9 @@ export default function RingScreen() {
                 {info.title}, {difficultyLabel.toLowerCase()}
               </Text>
             </View>
-            <Button label="Start task" onPress={startTask} style={styles.wide} />
+            {ring.taskNote ? <Text style={styles.ringHint}>{ring.taskNote}</Text> : null}
+            <Button label="Start task" onPress={ring.startTask} style={styles.wide} />
+            {switchButton}
             <Text style={styles.ringHint}>It keeps ringing until the task is done.</Text>
           </View>
         </SafeAreaView>
@@ -277,7 +294,7 @@ export default function RingScreen() {
 
   // ---------- Doing the task ----------
   if (phase === "task") {
-    const remaining = Math.max(0, idleLimit - idleFor)
+    const { remaining, idleLimit } = ring
 
     return (
       <SafeAreaView style={styles.screen}>
@@ -300,6 +317,7 @@ export default function RingScreen() {
             />
           </View>
           <Text style={styles.idleText}>The alarm comes back in {remaining} s if you stop.</Text>
+          {switchButton}
         </View>
         <View style={styles.taskBody}>
           {task === "math" ? (
@@ -329,7 +347,7 @@ export default function RingScreen() {
 
   const streak = currentStreak(records)
   const checkTime = result.checkAt
-    ? formatTime(result.checkAt.getHours(), result.checkAt.getMinutes())
+    ? displayTime(result.checkAt.getHours(), result.checkAt.getMinutes())
     : null
   const doneSun = Math.min(width * 0.36, 160)
   const doneGround = Math.max(Math.round(height * 0.44), 360)
@@ -435,7 +453,7 @@ export default function RingScreen() {
           {checkTime ? (
             <Text style={styles.doneNote}>
               {IS_PREVIEW
-                ? `In the full version, a wake-up check rings at ${checkTime}.`
+                ? `In the Android app, a wake-up check rings at ${checkTime}.`
                 : `Wake-up check at ${checkTime}. Confirm you’re still up when it rings.`}
             </Text>
           ) : null}
@@ -527,6 +545,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.dawn,
     marginTop: space.sm,
+  },
+  ringPeriod: {
+    fontFamily: fonts.light,
+    fontSize: 32,
+  },
+  switchButton: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "center",
+    paddingHorizontal: space.md,
+  },
+  switchText: {
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+    color: colors.dawn,
+    textAlign: "center",
   },
   ringBottom: {
     marginTop: "auto",

@@ -30,9 +30,10 @@ function makeProblem(difficulty: Difficulty): Problem {
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "delete", "0", "check"]
 
-export function MathTask({ difficulty, onActivity, onComplete }: TaskProps) {
+// `count` overrides how many sums to solve (the "Still up?" check asks just one).
+export function MathTask({ difficulty, onActivity, onComplete, count }: TaskProps & { count?: number }) {
   const [problems] = useState(() =>
-    Array.from({ length: MATH_PROBLEMS[difficulty] }, () => makeProblem(difficulty)),
+    Array.from({ length: count ?? MATH_PROBLEMS[difficulty] }, () => makeProblem(difficulty)),
   )
   const [index, setIndex] = useState(0)
   const [input, setInput] = useState("")

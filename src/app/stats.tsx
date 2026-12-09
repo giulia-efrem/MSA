@@ -26,7 +26,7 @@ import {
   type Stats,
 } from "@/lib/api"
 import { taskInfo } from "@/lib/tasks"
-import { formatDuration } from "@/lib/time"
+import { displayTimeText, formatDuration } from "@/lib/time"
 
 // "Your mornings": everything here comes from the backend's database.
 
@@ -218,6 +218,16 @@ export default function StatsScreen() {
             ))}
           </View>
 
+          {stats.wakeChecks && stats.wakeChecks.passed + stats.wakeChecks.missed > 0 ? (
+            <View style={styles.checkRow} accessible>
+              <Ionicons name="checkmark-done" size={18} color={colors.leaf} />
+              <Text style={styles.checkText}>
+                Wake-up checks passed: {stats.wakeChecks.passed} of{" "}
+                {stats.wakeChecks.passed + stats.wakeChecks.missed}
+              </Text>
+            </View>
+          ) : null}
+
           <Text style={styles.sectionTitle}>Your last grades</Text>
           <View style={styles.card}>
             {stats.lastGrades.length === 0 ? (
@@ -265,7 +275,11 @@ export default function StatsScreen() {
                       <View style={styles.rowText}>
                         <Text style={styles.rowDate}>{shortDate(r.date)}</Text>
                         <Text style={styles.rowMeta}>
-                          {[r.alarmTime, task?.title, `done in ${formatDuration(r.seconds)}`]
+                          {[
+                            r.alarmTime ? displayTimeText(r.alarmTime) : null,
+                            task?.title,
+                            `done in ${formatDuration(r.seconds)}`,
+                          ]
                             .filter(Boolean)
                             .join(", ")}
                         </Text>
@@ -309,6 +323,16 @@ export default function StatsScreen() {
 }
 
 const styles = StyleSheet.create({
+  checkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: 4,
+  },
+  checkText: {
+    fontSize: 15,
+    color: colors.moon,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.night,

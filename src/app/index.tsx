@@ -1,17 +1,32 @@
 import { Ionicons } from "@expo/vector-icons"
-import { router, useIsFocused } from "expo-router"
+import { Redirect, router, useIsFocused } from "expo-router"
 import { Fragment, useEffect, useState } from "react"
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native"
+import {
+  AppState,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { AlarmRow } from "@/components/alarm-row"
 import { HomeScene } from "@/components/home-scene"
 import { Button, IconButton } from "@/components/ui"
 import { colors, fonts, radius, space } from "@/constants/theme"
-import { IS_PREVIEW } from "@/lib/alarm-service"
+import {
+  getAlarmPermissionState,
+  IS_PREVIEW,
+  openPermissionSettings,
+  permissionProblems,
+  type PermissionProblem,
+} from "@/lib/alarm-service"
 import { useAlarms } from "@/lib/alarms-context"
 import { useCoords } from "@/lib/location"
 import { averageSleep } from "@/lib/score"
+import { useSettings } from "@/lib/settings"
 import { clockTime, skyAt, sunTimes, wakeVsSunrise } from "@/lib/sun"
 import { taskInfo } from "@/lib/tasks"
 import {
@@ -25,14 +40,38 @@ import {
 } from "@/lib/time"
 import { useWeather, weatherIcon } from "@/lib/weather"
 
+// What to tell the person when the phone won't let alarms ring properly.
+const PROBLEM_TEXT: Record<PermissionProblem, string> = {
+  exactAlarm: "Alarms aren’t allowed, so they can’t ring on time.",
+  notifications: "Notifications are off for this app.",
+  fullScreen: "Alarms can’t show on the lock screen.",
+}
+
+// In the Android app: watches the alarm permissions, again each time the app comes back.
+function usePermissionProblems(active: boolean): PermissionProblem[] {
+  const [problems, setProblems] = useState<PermissionProblem[]>([])
+  useEffect(() => {
+    if (IS_PREVIEW || !active) return
+    const refresh = () => getAlarmPermissionState().then((state) => setProblems(permissionProblems(state)))
+    refresh()
+    const subscription = AppState.addEventListener("change", (s) => {
+      if (s === "active") refresh()
+    })
+    return () => subscription.remove()
+  }, [active])
+  return problems
+}
+
 export default function HomeScreen() {
   const { ready, alarms, records, setEnabled } = useAlarms()
+  const { ready: settingsReady, settings } = useSettings()
   const coords = useCoords()
   const [now, setNow] = useState(() => new Date())
   const weather = useWeather(coords)
   const { width, height } = useWindowDimensions()
   const [textBottom, setTextBottom] = useState(0)
   const focused = useIsFocused() // pause the scene's animations while another screen is open
+  const problems = usePermissionProblems(focused)
 
   // Refresh the "Rings in..." text every 30 seconds.
   useEffect(() => {
@@ -57,7 +96,10 @@ export default function HomeScreen() {
 
   const openEditor = (id: string) => router.push({ pathname: "/alarm/[id]", params: { id } })
 
-  if (!ready) return <View style={styles.screen} />
+  if (!ready || !settingsReady) return <View style={styles.screen} />
+
+  // The welcome screens, once, on the first launch.
+  if (!settings.onboarded) return <Redirect href="/onboarding" />
 
   const sceneHeight = Math.max(500, Math.round(height * 0.62))
 
@@ -141,6 +183,21 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.content}>
+          {problems.length > 0 ? (
+            <View style={styles.banner} accessibilityRole="alert">
+              <View style={styles.bannerTop}>
+                <Ionicons name="alert-circle" size={20} color={colors.rose} />
+                <Text style={styles.bannerTitle}>Your alarms may not ring</Text>
+              </View>
+              <Text style={styles.bannerText}>{PROBLEM_TEXT[problems[0]]}</Text>
+              <Button
+                label="Fix it in settings"
+                variant="secondary"
+                onPress={() => openPermissionSettings(problems[0])}
+              />
+            </View>
+          ) : null}
+
           <View style={styles.sunRow}>
             <View style={styles.stat}>
               <Ionicons name="sunny-outline" size={16} color={colors.dawn} />
@@ -217,8 +274,8 @@ export default function HomeScreen() {
             <View style={styles.preview}>
               <Ionicons name="information-circle-outline" size={16} color={colors.mist} />
               <Text style={styles.previewText}>
-                Preview mode. Alarms can’t ring on their own in Expo Go yet, so open one and tap
-                Test wake-up to try it.
+                Preview: real alarms ring in the Android app. Here, open an alarm and tap Test
+                wake-up to try it.
               </Text>
             </View>
           ) : null}
@@ -387,6 +444,30 @@ const styles = StyleSheet.create({
     color: colors.mist,
     textAlign: "center",
     marginBottom: space.sm,
+  },
+  // Permission banner
+  banner: {
+    backgroundColor: colors.dusk,
+    borderRadius: radius.lg,
+    padding: space.md,
+    gap: space.sm,
+    borderWidth: 1,
+    borderColor: colors.rose,
+  },
+  bannerTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
+  bannerTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 16,
+    color: colors.moon,
+  },
+  bannerText: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.moon,
   },
   // Preview note
   preview: {

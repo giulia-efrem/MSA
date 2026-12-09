@@ -23,6 +23,7 @@ import { Hills, SkyBodies, SkyGradient, Stars } from "@/components/sky"
 import { TaskPicker } from "@/components/task-picker"
 import { Button, Section, Segmented } from "@/components/ui"
 import { colors, fonts, radius, space } from "@/constants/theme"
+import { IS_PREVIEW, scheduleTestAlarm } from "@/lib/alarm-service"
 import { newAlarmId, useAlarms } from "@/lib/alarms-context"
 import { useCoords } from "@/lib/location"
 import { clockTime, skyAt, sunTimes, wakeVsSunrise } from "@/lib/sun"
@@ -101,10 +102,22 @@ export default function AlarmEditorScreen() {
     router.back()
   }
 
-  function testWakeUp() {
+  async function testWakeUp() {
     if (!isReady()) return
     saveAlarm({ ...draft, enabled: true })
-    router.replace({ pathname: "/ring/[id]", params: { id: draft.id, test: "1" } })
+    if (IS_PREVIEW) {
+      // Expo Go and iPhone: open the ringing screen straight away.
+      router.replace({ pathname: "/ring/[id]", params: { id: draft.id, test: "1" } })
+      return
+    }
+    // The Android app: a real alarm, 1 minute from now, exactly like a real morning.
+    try {
+      await scheduleTestAlarm(draft, 60)
+      router.back()
+      Alert.alert("Test alarm set", "Lock your phone, it rings in 1 minute.")
+    } catch {
+      Alert.alert("Couldn’t set the test alarm", "Check that alarms are allowed in the phone’s settings.")
+    }
   }
 
   function confirmDelete() {

@@ -11,6 +11,7 @@ import { buildStats } from "./stats.js"
 
 const PORT = Number(process.env.PORT) || 3000 // Render chooses the port itself
 const TASKS = ["math", "memory", "shake", "scan"]
+const WAKE_CHECKS = ["passed", "missed"]
 const MAX_BATCH = 100 // most wake-ups accepted in one request
 
 const app = express()
@@ -56,6 +57,7 @@ type WakeUpInput = {
   task: string | null
   seconds: number
   sleep: number | null
+  wakeCheck?: string | null
 }
 
 // Checks one wake-up sent by the app. Returns a problem message, or null if it's fine.
@@ -79,6 +81,9 @@ function checkWakeUp(item: unknown): string | null {
   }
   if (w.task != null && (typeof w.task !== "string" || !TASKS.includes(w.task))) {
     return "task is not a known task"
+  }
+  if (w.wakeCheck != null && (typeof w.wakeCheck !== "string" || !WAKE_CHECKS.includes(w.wakeCheck))) {
+    return "wakeCheck must be passed or missed"
   }
   return null
 }
@@ -128,6 +133,7 @@ app.put("/api/wakeups", async (req, res) => {
               task: w.task ?? null,
               seconds: w.seconds,
               sleep: w.sleep ?? null,
+              wakeCheck: w.wakeCheck ?? null,
             },
           },
           upsert: true,
