@@ -35,8 +35,8 @@ did them from your short description. If it asked for more, please send it again
 The emulator is set to Bucharest, so sunrise (7:39 AM) and sunset (4:35 PM) are right.
 All checks pass (87 app tests, 22 server tests, types, lint). Screenshots 22 to 35 are in
 `docs/screenshots/`. APK of the new cloud build: [build page](https://expo.dev/accounts/giulia-efrem/projects/alarmApp/builds/20a4d505-91f8-429b-b234-885ec48fcd8a)
-(when I finished, it was still waiting in Expo's free queue; the page gets an Install button
-when it says Finished). The details are in the last two entries of this file. What's left for you is in
+(finished at 19:57, made from commit `5a35c2b`, which has all the changes above). The details
+are in the last two entries of this file. What's left for you is in
 `docs/GIULIA-TODO.md`.
 
 ## Summary of the first round (2026-12-09)
