@@ -5,6 +5,8 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*'],
+    // Built or generated files: dist (web export), server/dist (compiled server),
+    // android and ios (made by `npx expo prebuild`, never edited by hand).
+    ignores: ['dist/*', 'server/dist/*', 'android/*', 'ios/*'],
   },
 ]);
