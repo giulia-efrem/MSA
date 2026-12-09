@@ -384,3 +384,37 @@ build* instead of Expo Go (checked in the Expo CLI's code: it switches automatic
 `expo-dev-client` in `package.json`). An iPhone scanning that QR code couldn't open the app.
 Fix: the `start`, `android` and `ios` scripts now pass `--go`, and `npm run start:dev` starts the
 server for the development build. `README.md` and `docs/ANDROID_TESTING.md` say which to use.
+
+## 2026-12-09 · Re-test on the emulator with the final build (Phases 1 to 3)
+
+Release build with the updated Expo packages, the new icon and the two-alarms fix.
+Screenshots are in `docs/screenshots/` (numbered in the order below).
+
+| What I tested | Result |
+| --- | --- |
+| App icon and splash | The sunrise icon shows in the app list; the splash shows the sun over the hills on the night colour (18, 19). |
+| Two alarms at once (the bug from before) | A one-time Shake alarm at 14:02:00 and a Math test at 14:02:10. The Math test took over; after finishing it, the Shake alarm **rang again by itself 2 seconds later** with its own task (11). |
+| Shake task | Shaking with the emulator's motion sensor (`adb emu sensor set acceleration`) fills the counter (12); at 40 of 40 the alarm stopped. |
+| One-time alarm switches off | After the Shake alarm was finished, its switch on the home screen was off and Android had no alarm left for it. |
+| Two "Still up?" checks at once | Same as above: answering the first one brought the second one back, then it stopped too. |
+| Offline | With Wi-Fi and mobile data off, both checks rang, and a test alarm rang and was finished. "Your mornings" said "Check your internet connection and try again. Your wake-ups are safe on this phone in the meantime." (13). After switching the internet back on and tapping "Try again", the wake-up made offline was on the server. |
+| Notifications switched off | The home banner "Your alarms may not ring · Notifications are off for this app." with "Allow notifications" (14). The button showed Android's own pop-up; after "Allow" the banner disappeared. |
+| Settings and Privacy | All sections show; version "1.0.0 · Android app"; Open-Meteo credit (15, 16, 17). |
+
+Small things fixed after this round:
+
+- TalkBack read icon codes (like "") on the streak row of the home screen, on the
+  "Privacy" row in Settings and on the wake-up check count in "Your mornings", because those rows
+  had no label of their own. They now have one ("1 morning in a row, sleep 8 out of 10 lately").
+  Every pressable thing in the app now either has a label or only contains text.
+- Two text buttons in the alarm editor ("Replace" and "Cancel" in the code scanner) now say they
+  are buttons.
+
+Two small things noticed, not changed:
+
+- After an interrupted alarm rings again, "Done in …" counts from when it rang again, not
+  from the first ring. Harmless, and only in this rare case.
+- The online server still runs the code from `main`, which doesn't know about the wake-up check yet.
+  It saves the wake-ups but ignores the check result, so "Your mornings" doesn't show "Wake-up
+  checks passed" until the new server code is deployed (it's on this branch, and goes live when the
+  pull request is merged and Render deploys `main`). Checks answered before that are not counted.

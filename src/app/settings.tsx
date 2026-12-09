@@ -176,6 +176,8 @@ function LinkRow({ icon, title, hint, onPress }: LinkRowProps) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={hint}
       style={({ pressed }) => [styles.switchRow, pressed && styles.pressed]}
     >
       <Ionicons name={icon} size={22} color={colors.dawn} />

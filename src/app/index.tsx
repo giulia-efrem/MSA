@@ -261,6 +261,10 @@ export default function HomeScreen() {
             <Pressable
               onPress={() => router.push("/stats")}
               accessibilityRole="button"
+              accessibilityLabel={
+                (streak === 1 ? "1 morning in a row" : `${streak} mornings in a row`) +
+                (sleepAverage !== null ? `, sleep ${sleepAverage} out of 10 lately` : "")
+              }
               accessibilityHint="Opens your mornings"
               style={({ pressed }) => [styles.streakRow, pressed && styles.pressed]}
             >

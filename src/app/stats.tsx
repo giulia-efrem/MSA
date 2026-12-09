@@ -219,7 +219,13 @@ export default function StatsScreen() {
           </View>
 
           {stats.wakeChecks && stats.wakeChecks.passed + stats.wakeChecks.missed > 0 ? (
-            <View style={styles.checkRow} accessible>
+            <View
+              style={styles.checkRow}
+              accessible
+              accessibilityLabel={`Wake-up checks passed: ${stats.wakeChecks.passed} of ${
+                stats.wakeChecks.passed + stats.wakeChecks.missed
+              }`}
+            >
               <Ionicons name="checkmark-done" size={18} color={colors.leaf} />
               <Text style={styles.checkText}>
                 Wake-up checks passed: {stats.wakeChecks.passed} of{" "}
@@ -309,6 +315,7 @@ export default function StatsScreen() {
               onPress={confirmDelete}
               disabled={deleting}
               accessibilityRole="button"
+              accessibilityState={{ disabled: deleting }}
               style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
             >
               <Text style={styles.deleteText}>

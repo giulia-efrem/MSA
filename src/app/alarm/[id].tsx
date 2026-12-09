@@ -262,7 +262,7 @@ export default function AlarmEditorScreen() {
               <View style={styles.codeSaved}>
                 <Ionicons name="checkmark-circle" size={22} color={colors.leaf} />
                 <Text style={styles.codeSavedText}>Code saved</Text>
-                <Pressable onPress={() => setScanning(true)} hitSlop={8}>
+                <Pressable onPress={() => setScanning(true)} hitSlop={8} accessibilityRole="button">
                   <Text style={styles.link}>Replace</Text>
                 </Pressable>
               </View>
@@ -315,7 +315,7 @@ export default function AlarmEditorScreen() {
       >
         <View style={styles.scanSheet}>
           <View style={styles.topBar}>
-            <Pressable onPress={() => setScanning(false)} hitSlop={12}>
+            <Pressable onPress={() => setScanning(false)} hitSlop={12} accessibilityRole="button">
               <Text style={styles.cancel}>Cancel</Text>
             </Pressable>
             <Text style={styles.topTitle}>Register a code</Text>
