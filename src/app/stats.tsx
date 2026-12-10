@@ -2,8 +2,6 @@ import { Ionicons } from "@expo/vector-icons"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback, useRef, useState } from "react"
 import {
-  ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,6 +12,8 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import { showAlert } from "@/components/alert"
+import { Spinner } from "@/components/controls"
 import { Button } from "@/components/ui"
 import { colors, fonts, radius, space } from "@/constants/theme"
 import { useAlarms } from "@/lib/alarms-context"
@@ -26,7 +26,7 @@ import {
   type Stats,
 } from "@/lib/api"
 import { taskInfo } from "@/lib/tasks"
-import { formatDuration } from "@/lib/time"
+import { displayTimeText, formatDuration } from "@/lib/time"
 
 // "Your mornings": everything here comes from the backend's database.
 
@@ -99,7 +99,7 @@ export default function StatsScreen() {
   }
 
   function confirmDelete() {
-    Alert.alert(
+    showAlert(
       "Delete your data from the server?",
       "Your mornings and sleep grades are removed from the server. They stay on this phone, but won’t be sent again.",
       [
@@ -115,7 +115,7 @@ export default function StatsScreen() {
               setStatus("loading")
               await load()
             } catch {
-              Alert.alert("Couldn’t delete", "Check your internet connection and try again.")
+              showAlert("Couldn’t delete", "Check your internet connection and try again.")
             } finally {
               setDeleting(false)
             }
@@ -173,7 +173,7 @@ export default function StatsScreen() {
 
       {status === "loading" && !stats ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.dawn} />
+          <Spinner color={colors.dawn} />
           {slow ? (
             <Text style={styles.errorText}>
               Waking up the server. The first time in a while, this can take up to a minute.
@@ -193,7 +193,14 @@ export default function StatsScreen() {
         <ScrollView
           contentContainerStyle={styles.content}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.mist} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={colors.mist}
+              // Android draws its own round arrow: in the app's colors instead of white and teal.
+              colors={[colors.dawn]}
+              progressBackgroundColor={colors.dusk}
+            />
           }
         >
           {stats.wakeUps === 0 ? (
@@ -217,6 +224,22 @@ export default function StatsScreen() {
               </View>
             ))}
           </View>
+
+          {stats.wakeChecks && stats.wakeChecks.passed + stats.wakeChecks.missed > 0 ? (
+            <View
+              style={styles.checkRow}
+              accessible
+              accessibilityLabel={`Wake-up checks passed: ${stats.wakeChecks.passed} of ${
+                stats.wakeChecks.passed + stats.wakeChecks.missed
+              }`}
+            >
+              <Ionicons name="checkmark-done" size={18} color={colors.leaf} />
+              <Text style={styles.checkText}>
+                Wake-up checks passed: {stats.wakeChecks.passed} of{" "}
+                {stats.wakeChecks.passed + stats.wakeChecks.missed}
+              </Text>
+            </View>
+          ) : null}
 
           <Text style={styles.sectionTitle}>Your last grades</Text>
           <View style={styles.card}>
@@ -265,7 +288,11 @@ export default function StatsScreen() {
                       <View style={styles.rowText}>
                         <Text style={styles.rowDate}>{shortDate(r.date)}</Text>
                         <Text style={styles.rowMeta}>
-                          {[r.alarmTime, task?.title, `done in ${formatDuration(r.seconds)}`]
+                          {[
+                            r.alarmTime ? displayTimeText(r.alarmTime) : null,
+                            task?.title,
+                            `done in ${formatDuration(r.seconds)}`,
+                          ]
                             .filter(Boolean)
                             .join(", ")}
                         </Text>
@@ -295,6 +322,7 @@ export default function StatsScreen() {
               onPress={confirmDelete}
               disabled={deleting}
               accessibilityRole="button"
+              accessibilityState={{ disabled: deleting }}
               style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
             >
               <Text style={styles.deleteText}>
@@ -309,6 +337,16 @@ export default function StatsScreen() {
 }
 
 const styles = StyleSheet.create({
+  checkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: 4,
+  },
+  checkText: {
+    fontSize: 15,
+    color: colors.moon,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.night,
@@ -321,8 +359,8 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   back: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
   },

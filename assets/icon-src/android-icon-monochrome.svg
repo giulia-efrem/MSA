@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
+  <mask id="sunCut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+    <rect width="1024" height="1024" fill="white"/>
+    <path d="M -40 640 C 140 560 300 548 470 600 C 600 640 700 690 1064 660 L 1064 1064 L -40 1064 Z" fill="black" stroke="black" stroke-width="36"/>
+  </mask>
+  <mask id="backCut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+    <rect width="1024" height="1024" fill="white"/>
+    <path d="M -40 740 C 180 650 380 640 560 700 C 720 752 860 730 1064 690 L 1064 1064 L -40 1064 Z" fill="black" stroke="black" stroke-width="36"/>
+  </mask></defs>
+  <circle cx="512" cy="548" r="150" fill="white" mask="url(#sunCut)"/>
+  <path d="M -40 640 C 140 560 300 548 470 600 C 600 640 700 690 1064 660 L 1064 1064 L -40 1064 Z" fill="white" mask="url(#backCut)"/>
+  <path d="M -40 740 C 180 650 380 640 560 700 C 720 752 860 730 1064 690 L 1064 1064 L -40 1064 Z" fill="white"/></svg>

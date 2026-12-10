@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#10132B"/>
+    <stop offset="0.55" stop-color="#1A1E40"/>
+    <stop offset="1" stop-color="#2A2350"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="512" cy="588" r="420" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#FFB27A" stop-opacity="0.45"/>
+    <stop offset="0.45" stop-color="#FFB27A" stop-opacity="0.12"/>
+    <stop offset="1" stop-color="#FFB27A" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="sun" cx="0.5" cy="0.38" r="0.62">
+    <stop offset="0" stop-color="#FFD3AE"/>
+    <stop offset="1" stop-color="#FFB27A"/>
+  </radialGradient>
+  <radialGradient id="halo" cx="512" cy="548" r="240" gradientUnits="userSpaceOnUse">
+    <stop offset="0.625" stop-color="#FFB27A" stop-opacity="0.38"/>
+    <stop offset="1" stop-color="#FFB27A" stop-opacity="0"/>
+  </radialGradient></defs><rect width="1024" height="1024" fill="url(#sky)"/><rect width="1024" height="1024" fill="url(#glow)"/><g transform="translate(512 512) scale(1.5) translate(-512 -512)">
+  <circle cx="512" cy="548" r="240" fill="url(#halo)"/>
+  <circle cx="512" cy="548" r="150" fill="url(#sun)"/>
+  <path d="M -40 640 C 140 560 300 548 470 600 C 600 640 700 690 1064 660 L 1064 1064 L -40 1064 Z" fill="#3A2F6B"/>
+  <path d="M -40 740 C 180 650 380 640 560 700 C 720 752 860 730 1064 690 L 1064 1064 L -40 1064 Z" fill="#231D49"/></g></svg>

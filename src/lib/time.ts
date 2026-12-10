@@ -1,8 +1,34 @@
+import { uses24HourClock } from "./clock"
 import type { Alarm, WakeRecord } from "./types"
 
 export const pad = (n: number) => String(n).padStart(2, "0")
 
+// Always 24-hour, like "07:00". Used for saved data and the server, never changes format.
 export const formatTime = (hour: number, minute: number) => `${pad(hour)}:${pad(minute)}`
+
+// A time to show on screen, split so big clocks can draw "AM" or "PM" smaller.
+// 24-hour phones: { time: "07:00", period: null }. 12-hour phones: { time: "7:00", period: "AM" }.
+export function timeParts(
+  hour: number,
+  minute: number,
+  use24: boolean = uses24HourClock(),
+): { time: string; period: "AM" | "PM" | null } {
+  if (use24) return { time: formatTime(hour, minute), period: null }
+  const h12 = hour % 12 === 0 ? 12 : hour % 12
+  return { time: `${h12}:${pad(minute)}`, period: hour < 12 ? "AM" : "PM" }
+}
+
+// A time to show in a sentence, following the phone: "07:00" or "7:00 AM".
+export function displayTime(hour: number, minute: number, use24: boolean = uses24HourClock()): string {
+  const { time, period } = timeParts(hour, minute, use24)
+  return period ? `${time} ${period}` : time
+}
+
+// The same for a saved "07:00" string. Anything that isn't a time is returned as it is.
+export function displayTimeText(text: string, use24: boolean = uses24HourClock()): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(text)
+  return match ? displayTime(Number(match[1]), Number(match[2]), use24) : text
+}
 
 // Monday first, the way most of Europe reads a week.
 export const WEEK = [

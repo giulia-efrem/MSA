@@ -36,7 +36,8 @@ async function loadCoords(): Promise<Coords> {
   if (saved && Date.now() - saved.savedAt < WEEK_MS) return saved
 
   try {
-    const { status } = await Location.requestForegroundPermissionsAsync()
+    // Only checks: the welcome screens ask for the permission, at the right moment.
+    const { status } = await Location.getForegroundPermissionsAsync()
     if (status === "granted") {
       const position =
         (await Location.getLastKnownPositionAsync()) ??
@@ -58,6 +59,11 @@ async function loadCoords(): Promise<Coords> {
 
 // Shared by every screen, so the location is only looked up once per app start.
 let pending: Promise<Coords> | null = null
+
+// After the permission is given, the next screen that opens looks the location up again.
+export function lookUpCoordsAgain(): void {
+  pending = null
+}
 
 export function useCoords(): Coords {
   const [coords, setCoords] = useState<Coords>(() => approximateCoords())

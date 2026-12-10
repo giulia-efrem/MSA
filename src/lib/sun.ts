@@ -1,6 +1,6 @@
 import * as SunCalc from "suncalc"
 
-import { formatTime } from "./time"
+import { displayTime } from "./time"
 
 // Where on Earth the phone is. "approximate" means we guessed from the time zone.
 export type Coords = { latitude: number; longitude: number; approximate: boolean }
@@ -92,7 +92,7 @@ export function sunTimes(date: Date, coords: Coords): { sunrise: Date | null; su
 }
 
 export function clockTime(date: Date | null): string {
-  return date ? formatTime(date.getHours(), date.getMinutes()) : "--:--"
+  return date ? displayTime(date.getHours(), date.getMinutes()) : "--:--"
 }
 
 function spell(minutes: number): string {

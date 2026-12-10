@@ -1,56 +1,169 @@
-# Welcome to your Expo app 👋
+# Wake-Up Alarm
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+An alarm clock for students who oversleep. The alarm only stops after you finish a small task:
 
-## Get started
+- **Math**: solve a few sums.
+- **Memory**: repeat a pattern of lit tiles.
+- **Shake**: shake the phone a number of times.
+- **Scan**: scan a QR code or barcode you registered somewhere outside your bedroom.
 
-1. Install dependencies
+There's no snooze: the alarm keeps ringing, loud and vibrating, until the task is done. If you stop
+halfway, you start the task over. Five minutes after you finish, a
+**"Still up?" check** rings once more and asks one easy sum, so you can't just go back to sleep.
 
-   ```bash
-   npm install
-   ```
+The design follows the sunrise: the home screen shows the real sky (the sun and moon from real
+astronomy), the live weather and a small landscape. After waking up you grade your sleep from 1 to
+10, and **Your mornings** shows your stats from the server.
 
-2. Start the app
+The Android app looks like the iPhone version: the same time wheel, dialogs, switches and sheets.
+Android's own versions of these look different, so on Android the app draws the iPhone's.
 
-   ```bash
-   npx expo start
-   ```
+**Real alarms ring only in the Android app.** On iPhone, the app runs in Expo Go as a preview: you
+can see every screen and try the tasks with "Test wake-up", but alarms don't ring on their own.
 
-In the output, you'll find options to open the app in a
+## Download the Android app
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+<!-- APK-LINK -->
+**Latest APK:** [download page on expo.dev](https://expo.dev/accounts/giulia-efrem/projects/alarmApp/builds/20a4d505-91f8-429b-b234-885ec48fcd8a) (made with EAS Build; each download is kept
+for about two weeks, then make a new one, see "Build the Android app").
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+To install it on an Android phone: open the link on the phone, download the APK, and allow
+"Install unknown apps" for your browser when Android asks. Play Protect may warn that the app is
+unknown: tap "More details" → "Install anyway". A newer APK installs over the old one and keeps
+your alarms. On first launch, the app walks you through the permissions it needs.
 
-## Get a fresh project
+More details, and how to use the emulator on the laptop: [docs/ANDROID_TESTING.md](docs/ANDROID_TESTING.md).
 
-When you're ready, run:
+## Run the app in Expo Go (iPhone or Android, preview)
+
+You need [Node.js](https://nodejs.org) 22 or newer, and the Expo Go app on your phone.
 
 ```bash
-npm run reset-project
+npm install
+npm start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Scan the QR code with the camera (iPhone) or with Expo Go (Android). The phone and the laptop must be
+on the same Wi-Fi.
 
-### Other setup steps
+`npm start` runs `expo start --go`. The `--go` matters: the project also contains the
+development-build tools, and without it Expo would make a QR code for a development build, which
+Expo Go can't open. (If you have the development build installed, use `npm run start:dev`.)
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+The app talks to the server at the address in `.env` (`EXPO_PUBLIC_API_URL`). Copy `.env.example`
+to `.env` if it's missing. That address isn't secret.
 
-## Learn more
+## Build the Android app
 
-To learn more about developing your project with Expo, look at the following resources:
+- **On the laptop** (fast, for testing): `npx expo run:android` builds and installs a development
+  version on the emulator or a phone connected by USB. See [docs/ANDROID_TESTING.md](docs/ANDROID_TESTING.md)
+  for the one-time setup (Java 17, Android SDK, emulator).
+- **In the cloud, to share** (EAS Build): `npx eas-cli@latest build -p android --profile preview`
+  makes an APK and prints a download link. The profiles are in `eas.json`:
+  `development` (with developer tools), `preview` (APK to share), `production` (for the Play Store).
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+The Android project (`android/`) is generated by `npx expo prebuild` from `app.json` and the config
+plugins in `plugins/`. Never edit it by hand; it is not in git.
 
-## Join the community
+The alarm library (`react-native-alarm-scheduler` 1.1.1) has two small changes in
+`patches/react-native-alarm-scheduler+1.1.1.patch`:
 
-Join our community of developers creating universal apps.
+- The "Start the task" / "Answer" button in the alarm notification opens the ringing screen
+  directly, because Android 12 and newer block the way the library did it.
+- The ringing screen Android shows over the lock screen (`AlarmSchedulerRingActivity.kt`) looks like
+  the app's: the morning sky, a sun rising behind the hills, the time and title in Sora and an
+  orange button. The Sora font files are put into the Android app by the `expo-font` config plugin
+  (in `app.json`), and the screen loads them from there (the phone's own font if they're missing).
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+`npm install` applies the patch by itself (the `postinstall` script), also on GitHub Actions and EAS
+Build. To change the patch: edit the file in `node_modules/react-native-alarm-scheduler`, then run
+`npx patch-package react-native-alarm-scheduler --include "AlarmScheduler.*\.kt$"`. If you update
+the library, check whether the patch is still needed.
+
+## The server
+
+The `server/` folder is a small API (Node 22, Express 5, Mongoose 9, MongoDB). It stores one entry
+per wake-up so "Your mornings" can show averages, streaks and sleep grades. There are no accounts:
+each phone gets a random id and secret key the first time it connects.
+
+Run it on the laptop:
+
+```bash
+cd server
+npm install
+npm run dev
+```
+
+It reads `MONGODB_URI` from `server/.env` (a private file, never commit it). Without it, it uses a
+MongoDB installed on the laptop (`mongodb://127.0.0.1:27017`). To make the app use your laptop's
+server, set `EXPO_PUBLIC_API_URL=http://<your laptop's IP>:3000` in `.env` and restart Expo.
+
+**Online:** the server runs on [Render](https://render.com) (free web service, root directory
+`server`, build `npm install --include=dev && npm run build`, start `npm start`, the
+`MONGODB_URI` secret in Render's Environment tab), with the database on MongoDB Atlas (free cluster).
+The free server falls asleep when unused, so the first request after a while can take up to a minute.
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/devices` | a new phone gets its id and key |
+| `PUT /api/wakeups` | save up to 100 wake-ups (sending one again updates it) |
+| `GET /api/wakeups` | the phone's last 50 wake-ups |
+| `GET /api/stats` | the numbers for "Your mornings" |
+| `DELETE /api/me` | delete everything this phone sent |
+| `GET /api/health` | is the server up and connected to the database |
+
+## Checks and tests
+
+```bash
+npx tsc --noEmit      # TypeScript
+npx expo lint         # ESLint
+npm test              # app tests (Jest, jest-expo, React Native Testing Library)
+npx expo-doctor       # Expo project health
+
+cd server
+npm run typecheck
+npm run build
+npm test              # API tests (node:test, supertest, a temporary in-memory MongoDB)
+```
+
+GitHub Actions runs all of these on every push and pull request (`.github/workflows/ci.yml`).
+
+## Project structure
+
+```
+src/app/                 screens (Expo Router: every file is a screen)
+  index.tsx              home: the sky, the next alarm, your alarms
+  alarm/[id].tsx         create or edit an alarm, "Test wake-up"
+  ring/[id].tsx          the ringing alarm, the task, the "done" screen with the sleep grade
+  check/[id].tsx         the "Still up?" wake-up check
+  onboarding.tsx         the welcome screens (shown once)
+  settings.tsx           settings; privacy.tsx: the privacy page
+  stats.tsx              Your mornings (data from the server)
+src/components/          shared pieces: the sky, the tasks, buttons, pickers
+  alert.tsx, controls.tsx, time-wheel.tsx
+                         the iPhone's dialog, switch, spinner, sheet and time wheel, drawn for Android
+src/lib/                 everything that isn't a screen
+  alarm-service.ts       the ONLY place that talks to Android's alarm system
+  native-alarms.ts       loads the alarm library (not in Expo Go)
+  use-alarm-launch.ts    opens the right screen when an alarm rings
+  use-ring.ts            the ringing session: task, "start over if you stop" timer
+  alarms-context.tsx     alarms and wake-ups, saved on the phone
+  api.ts                 talks to the server
+  time.ts, clock.ts      next ring, streaks, 12 or 24 hour times
+plugins/                 config plugins (copies the alarm sound into the Android app)
+patches/                 two small changes to the alarm library, applied by patch-package on npm install
+scripts/                 make-chime.js (the alarm sound), make-icon.mjs (the icon)
+server/                  the API (see above)
+docs/                    progress log, to-do list, Android testing, privacy
+```
+
+## Privacy
+
+No accounts, no ads, no tracking. What's kept where: [docs/PRIVACY.md](docs/PRIVACY.md)
+(also in the app under Settings → Privacy).
+
+## Credits
+
+Weather data by [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0). Sun and moon positions by
+[SunCalc](https://github.com/mourner/suncalc). Font: Sora. The alarm sound and the icon were made
+for this app by scripts in `scripts/`.

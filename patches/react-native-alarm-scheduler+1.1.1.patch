@@ -1,0 +1,338 @@
+diff --git a/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerNotifications.kt b/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerNotifications.kt
+index 1c86fe5..817abe7 100644
+--- a/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerNotifications.kt
++++ b/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerNotifications.kt
+@@ -76,9 +76,10 @@ internal object AlarmSchedulerNotifications {
+       builder.setSound(fallbackSoundUri(context, options))
+     }
+ 
+-    builder.addAction(
+-      action(options.secondaryButtonTitle, servicePendingIntent(context, AlarmSchedulerRingService.ACTION_OPEN, alarmId, "open"))
+-    )
++    // Patched by Wake-Up Alarm: Android 12+ blocks a notification button that starts a service
++    // which then opens an activity (a "trampoline"), so the button did nothing while the phone
++    // was unlocked. It now opens the ringing screen directly, like tapping the notification.
++    builder.addAction(action(options.secondaryButtonTitle, contentIntent))
+     if (options.alertActionMode != ALERT_ACTION_MODE_OPEN_APP_ONLY) {
+       builder.addAction(
+         action(options.stopButtonTitle, servicePendingIntent(context, AlarmSchedulerRingService.ACTION_STOP, alarmId, "stop"))
+diff --git a/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerRingActivity.kt b/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerRingActivity.kt
+index bf77331..24adce3 100644
+--- a/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerRingActivity.kt
++++ b/node_modules/react-native-alarm-scheduler/android/src/main/java/expo/modules/alarm/AlarmSchedulerRingActivity.kt
+@@ -1,24 +1,39 @@
+ package expo.modules.alarm
+ 
++import android.animation.ValueAnimator
+ import android.app.Activity
+ import android.app.KeyguardManager
+ import android.content.Context
+ import android.content.Intent
++import android.graphics.Canvas
+ import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.RadialGradient
++import android.graphics.Shader
+ import android.graphics.Typeface
+ import android.graphics.drawable.GradientDrawable
+ import android.os.Build
+ import android.os.Bundle
++import android.text.SpannableString
++import android.text.Spanned
++import android.text.style.RelativeSizeSpan
+ import android.util.TypedValue
+ import android.view.Gravity
+ import android.view.View
+ import android.view.WindowManager
++import android.view.animation.DecelerateInterpolator
+ import android.widget.Button
++import android.widget.FrameLayout
+ import android.widget.LinearLayout
++import android.widget.TextClock
+ import android.widget.TextView
+ import java.text.SimpleDateFormat
+ import java.util.Date
+ import java.util.Locale
++import kotlin.math.min
+ 
+ /**
+  * The lock-screen ringing surface.
+@@ -27,11 +42,19 @@ import java.util.Locale
+  * button to work around: when `alertActionMode` is `openAppOnly` the only way out is the
+  * button that hands off to the app. The UI is built in code so the library ships no resources and
+  * inherits no theme from the host app.
++ *
++ * Patched by Wake-Up Alarm: the screen looks like the app's own ringing screen
++ * (src/app/ring/[id].tsx): the morning sky, a sun rising behind dark hills, the time and title in
++ * the app's Sora font and a sunrise-orange button. What it does is unchanged.
+  */
+ class AlarmSchedulerRingActivity : Activity() {
+   private var alarmId: String? = null
+   private var options: AlarmSchedulerOptions? = null
+ 
++  // The app's Sora font, copied into the app by the expo-font config plugin (see app.json).
++  private val soraLight by lazy { appFont("Sora_300Light", "sans-serif-light") }
++  private val soraSemiBold by lazy { appFont("Sora_600SemiBold", "sans-serif-medium") }
++
+   override fun onCreate(savedInstanceState: Bundle?) {
+     super.onCreate(savedInstanceState)
+     showOverLockScreen()
+@@ -85,54 +108,57 @@ class AlarmSchedulerRingActivity : Activity() {
+ 
+   private fun buildContentView(title: String): View {
+     val resolved = options
+-    val root = LinearLayout(this).apply {
++    val content = LinearLayout(this).apply {
+       orientation = LinearLayout.VERTICAL
+-      gravity = Gravity.CENTER
+-      setBackgroundColor(Color.BLACK)
+-      setPadding(dp(32), dp(48), dp(32), dp(48))
++      // The sky reaches behind the status and navigation bars; the text and button stay clear of them.
++      setOnApplyWindowInsetsListener { view, insets ->
++        @Suppress("DEPRECATION")
++        view.setPadding(dp(24), insets.systemWindowInsetTop + dp(16), dp(24), insets.systemWindowInsetBottom + dp(24))
++        insets
++      }
+     }
+ 
+-    root.addView(
+-      TextView(this).apply {
+-        text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+-        setTextColor(Color.WHITE)
+-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 64f)
+-        typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+-        gravity = Gravity.CENTER
+-      }
+-    )
++    content.addView(label(SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date()), 16f, MIST))
+ 
+-    root.addView(
+-      TextView(this).apply {
+-        text = resolved?.alertTitle?.takeIf { it.isNotBlank() } ?: title
+-        setTextColor(Color.WHITE)
+-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+-        gravity = Gravity.CENTER
+-        setPadding(0, dp(12), 0, 0)
++    content.addView(
++      TextClock(this).apply {
++        // Follows the phone's 12 or 24-hour setting, like the app: "07:00", or "7:00" with a small "AM".
++        format24Hour = "HH:mm"
++        format12Hour = SpannableString("h:mm a").apply {
++          setSpan(RelativeSizeSpan(1 / 3f), 4, 6, Spanned.SPAN_POINT_MARK)
++        }
++        setTextColor(MOON)
++        setTextSize(TypedValue.COMPLEX_UNIT_SP, 96f)
++        typeface = soraLight
++        fontFeatureSettings = "tnum"
++        includeFontPadding = false
++      },
++      LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
++        topMargin = dp(32)
+       }
+     )
+ 
++    content.addView(label(resolved?.alertTitle?.takeIf { it.isNotBlank() } ?: title, 22f, MOON, soraSemiBold))
++
++    // An empty, stretchy space: everything after it sits at the bottom, on the dark ground.
++    content.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
++
+     resolved?.alertBody?.takeIf { it.isNotBlank() && it != "Alarm" }?.let { body ->
+-      root.addView(
+-        TextView(this).apply {
+-          text = body
+-          setTextColor(Color.parseColor("#9E9E9E"))
+-          setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+-          gravity = Gravity.CENTER
+-          setPadding(0, dp(8), 0, 0)
++      content.addView(
++        label(body, 15f, MOON, soraSemiBold).apply { gravity = Gravity.CENTER },
++        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
++          bottomMargin = dp(16)
+         }
+       )
+     }
+ 
+-    root.addView(
++    content.addView(
+       primaryButton(resolved?.secondaryButtonTitle ?: "Open app") { openApp() },
+-      LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)).apply {
+-        topMargin = dp(48)
+-      }
++      LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56))
+     )
+ 
+     if (resolved?.alertActionMode != ALERT_ACTION_MODE_OPEN_APP_ONLY) {
+-      root.addView(
++      content.addView(
+         secondaryButton(resolved?.stopButtonTitle ?: "Stop") { stopAlarm() },
+         LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)).apply {
+           topMargin = dp(12)
+@@ -140,17 +166,29 @@ class AlarmSchedulerRingActivity : Activity() {
+       )
+     }
+ 
+-    return root
++    return FrameLayout(this).apply {
++      addView(MorningScene(this@AlarmSchedulerRingActivity))
++      addView(content)
++    }
++  }
++
++  private fun label(value: String, sizeSp: Float, color: Int, font: Typeface? = null) = TextView(this).apply {
++    text = value
++    setTextColor(color)
++    setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
++    font?.let { typeface = it }
+   }
+ 
+   private fun primaryButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
+     text = label
+     isAllCaps = false
+-    setTextColor(Color.BLACK)
+-    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
++    setTextColor(DAWN_INK)
++    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
++    typeface = soraSemiBold
++    stateListAnimator = null // flat, like the app's buttons
+     background = GradientDrawable().apply {
+       cornerRadius = dp(28).toFloat()
+-      setColor(Color.WHITE)
++      setColor(DAWN)
+     }
+     setOnClickListener { onClick() }
+   }
+@@ -158,16 +196,23 @@ class AlarmSchedulerRingActivity : Activity() {
+   private fun secondaryButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
+     text = label
+     isAllCaps = false
+-    setTextColor(Color.WHITE)
++    setTextColor(MOON)
+     setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
++    typeface = soraSemiBold
++    stateListAnimator = null
+     background = GradientDrawable().apply {
+       cornerRadius = dp(28).toFloat()
+       setColor(Color.TRANSPARENT)
+-      setStroke(dp(1), Color.parseColor("#3D3D3D"))
++      setStroke(dp(1), HAZE)
+     }
+     setOnClickListener { onClick() }
+   }
+ 
++  // A font from the app's assets, or the phone's own sans-serif if it isn't there.
++  private fun appFont(name: String, fallback: String): Typeface =
++    runCatching { Typeface.createFromAsset(assets, "fonts/$name.ttf") }
++      .getOrElse { Typeface.create(fallback, Typeface.NORMAL) }
++
+   private fun openApp() {
+     val id = alarmId ?: return
+     // The service keeps ringing: only the app's own completeNativeAlarmAsync() call ends it.
+@@ -209,3 +254,105 @@ class AlarmSchedulerRingActivity : Activity() {
+     }
+   }
+ }
++
++// ---------- Patched by Wake-Up Alarm: the app's look ----------
++
++// The app's colors (src/constants/theme.ts).
++private val MOON = Color.parseColor("#F1EEF8") // main text
++private val MIST = Color.parseColor("#9C9FC4") // secondary text
++private val HAZE = Color.parseColor("#2B3060") // outlines
++private val DAWN = Color.parseColor("#FFB27A") // the sunrise: the sun and the button
++private val DAWN_INK = Color.parseColor("#2A1608") // text on top of dawn
++private val HILL_FAR = Color.parseColor("#2A2250")
++private val GROUND = Color.parseColor("#0B0D22")
++private val SKY_MORNING = intArrayOf(
++  Color.parseColor("#1A1E4C"),
++  Color.parseColor("#43316B"),
++  Color.parseColor("#A7607A"),
++  Color.parseColor("#EC9C7C")
++)
++// The sun's soft glow (#FFC79A): 55% strong in the middle, fading to nothing at the edge.
++private val GLOW = intArrayOf(0x8CFFC79A.toInt(), 0x3FFFC79A, 0x00FFC79A)
++
++// The two hills from src/components/sky.tsx, on a 400 by 100 box. The front one is the ground.
++private val FAR_HILL = hill(48f, 40f, 30f, 85f, 24f, 130f, 36f, 172f, 47f, 205f, 20f, 255f, 16f, 305f, 12f, 345f, 40f, 400f, 28f)
++private val NEAR_HILL = hill(72f, 55f, 52f, 105f, 60f, 160f, 68f, 215f, 76f, 255f, 50f, 310f, 52f, 352f, 54f, 380f, 68f, 400f, 62f)
++
++// The SVG path "M0 startY C … L400 100 L0 100 Z": a curvy top edge, filled down to the bottom.
++private fun hill(startY: Float, vararg curves: Float) = Path().apply {
++  moveTo(0f, startY)
++  for (i in curves.indices step 6) {
++    cubicTo(curves[i], curves[i + 1], curves[i + 2], curves[i + 3], curves[i + 4], curves[i + 5])
++  }
++  lineTo(400f, 100f)
++  lineTo(0f, 100f)
++  close()
++}
++
++/**
++ * The picture behind the ringing screen, drawn like the app's (sizes from src/app/ring/[id].tsx):
++ * the morning sky, the sun slowly rising behind two hills, and the dark ground at the bottom.
++ */
++private class MorningScene(context: Context) : View(context) {
++  private val sky = Paint()
++  private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
++  private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++  private val farHill = Path()
++  private val nearHill = Path()
++  private var groundTop = 0f
++  private var sunSize = 0f
++  private var sunY = 0f // the middle of the sun once it has risen
++  private var rise = 0f // 0 when the alarm starts, 1 after 45 seconds
++
++  // With Android's "Remove animations" setting on, the sun is simply in place.
++  private val sunrise = ValueAnimator.ofFloat(0f, 1f).apply {
++    duration = 45_000
++    interpolator = DecelerateInterpolator()
++    addUpdateListener {
++      rise = it.animatedValue as Float
++      invalidate()
++    }
++  }
++
++  override fun onAttachedToWindow() {
++    super.onAttachedToWindow()
++    sunrise.start()
++  }
++
++  override fun onDetachedFromWindow() {
++    sunrise.cancel()
++    super.onDetachedFromWindow()
++  }
++
++  override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
++    val hillsHeight = h * 0.09f
++    groundTop = h * 0.73f
++    sunSize = min(w * 0.62f, 280 * resources.displayMetrics.density)
++    sunY = groundTop - hillsHeight * 0.45f - sunSize * 0.2f
++    sky.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), SKY_MORNING, null, Shader.TileMode.CLAMP)
++    glow.shader = RadialGradient(0f, 0f, sunSize * 1.3f, GLOW, floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
++    // Stretch the hills' box over the screen, 1 px into the ground so no seam shows.
++    val toScreen = Matrix().apply {
++      setScale(w / 400f, hillsHeight / 100f)
++      postTranslate(0f, groundTop + 1 - hillsHeight)
++    }
++    FAR_HILL.transform(toScreen, farHill)
++    NEAR_HILL.transform(toScreen, nearHill)
++  }
++
++  override fun onDraw(canvas: Canvas) {
++    canvas.drawPaint(sky)
++    // The sun starts a little lower and rises into place.
++    canvas.save()
++    canvas.translate(width / 2f, sunY + sunSize * 0.12f * (1 - rise))
++    canvas.drawCircle(0f, 0f, sunSize * 1.3f, glow)
++    paint.color = DAWN
++    canvas.drawCircle(0f, 0f, sunSize / 2, paint)
++    canvas.restore()
++    paint.color = HILL_FAR
++    canvas.drawPath(farHill, paint)
++    paint.color = GROUND
++    canvas.drawPath(nearHill, paint)
++    canvas.drawRect(0f, groundTop, width.toFloat(), height.toFloat(), paint)
++  }
++}

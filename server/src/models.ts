@@ -29,6 +29,9 @@ const wakeUpSchema = new Schema(
     task: { type: String, enum: ["math", "memory", "shake", "scan"], default: null },
     seconds: { type: Number, required: true, min: 0 }, // how long the task took
     sleep: { type: Number, min: 1, max: 10, default: null }, // the 1 to 10 sleep grade
+    // The "Still up?" check 5 minutes later: answered ("passed"), not answered in time
+    // ("missed"), or null when the alarm had no check.
+    wakeCheck: { type: String, enum: ["passed", "missed"], default: null },
   },
   { timestamps: true },
 )

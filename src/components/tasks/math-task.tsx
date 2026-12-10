@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
 import * as Haptics from "expo-haptics"
 import { useState } from "react"
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native"
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native"
 
 import { colors, fonts, radius, space } from "@/constants/theme"
 import { MATH_PROBLEMS } from "@/lib/tasks"
@@ -28,11 +28,15 @@ function makeProblem(difficulty: Difficulty): Problem {
   return { text: `${a} × ${b} + ${c}`, answer: a * b + c }
 }
 
+// "12 × 4 + 7" read out as "12 times 4 plus 7".
+const spoken = (text: string) => text.replace("×", "times").replace(/\+/g, "plus")
+
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "delete", "0", "check"]
 
-export function MathTask({ difficulty, onActivity, onComplete }: TaskProps) {
+// `count` overrides how many sums to solve (the "Still up?" check asks just one).
+export function MathTask({ difficulty, onActivity, onComplete, count }: TaskProps & { count?: number }) {
   const [problems] = useState(() =>
-    Array.from({ length: MATH_PROBLEMS[difficulty] }, () => makeProblem(difficulty)),
+    Array.from({ length: count ?? MATH_PROBLEMS[difficulty] }, () => makeProblem(difficulty)),
   )
   const [index, setIndex] = useState(0)
   const [input, setInput] = useState("")
@@ -43,6 +47,7 @@ export function MathTask({ difficulty, onActivity, onComplete }: TaskProps) {
   function wrongAnswer() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
     setInput("")
+    AccessibilityInfo.announceForAccessibility("Not quite. Try again.")
     Animated.sequence([
       Animated.timing(shake, { toValue: 12, duration: 50, useNativeDriver: true }),
       Animated.timing(shake, { toValue: -12, duration: 50, useNativeDriver: true }),
@@ -63,6 +68,9 @@ export function MathTask({ difficulty, onActivity, onComplete }: TaskProps) {
       if (Number(input) !== problem.answer) return wrongAnswer()
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       if (index === problems.length - 1) return onComplete()
+      AccessibilityInfo.announceForAccessibility(
+        `Correct. Sum ${index + 2} of ${problems.length}: ${spoken(problems[index + 1].text)}`,
+      )
       setIndex(index + 1)
       setInput("")
       return
@@ -73,15 +81,26 @@ export function MathTask({ difficulty, onActivity, onComplete }: TaskProps) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.progress}>
+      <View
+        style={styles.progress}
+        accessible
+        accessibilityLabel={`Sum ${index + 1} of ${problems.length}`}
+      >
         {problems.map((p, i) => (
           <View key={i} style={[styles.dot, i <= index && styles.dotActive]} />
         ))}
       </View>
 
       <View style={styles.problemArea}>
-        <Text style={styles.problem}>{problem.text}</Text>
-        <Animated.View style={[styles.answerBox, { transform: [{ translateX: shake }] }]}>
+        <Text style={styles.problem} accessibilityLabel={`What is ${spoken(problem.text)}?`}>
+          {problem.text}
+        </Text>
+        <Animated.View
+          style={[styles.answerBox, { transform: [{ translateX: shake }] }]}
+          accessible
+          accessibilityLabel={input === "" ? "Your answer: empty" : `Your answer: ${input}`}
+          accessibilityLiveRegion="polite"
+        >
           <Text style={[styles.answer, input === "" && styles.placeholder]}>
             {input === "" ? "?" : input}
           </Text>

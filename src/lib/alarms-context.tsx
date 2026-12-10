@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { AppState } from "react-native"
 
-import { syncAlarms } from "./alarm-service"
+import { syncAlarms, takeMissedWakeChecks } from "./alarm-service"
 import { syncWakeUps, warmUpServer } from "./api"
+import { useSettings } from "./settings"
 import { loadAlarms, loadRecords, saveAlarms, saveRecords } from "./storage"
-import type { Alarm, WakeRecord } from "./types"
+import type { Alarm, WakeCheckResult, WakeRecord } from "./types"
 
 // Holds the alarms and wake-up history so every screen can read and change them.
 
@@ -17,6 +18,7 @@ type AlarmsContextValue = {
   setEnabled: (id: string, enabled: boolean) => void
   addRecord: (record: WakeRecord) => void
   gradeSleep: (finishedAt: string, grade: number) => void
+  setWakeCheck: (finishedAt: string, result: WakeCheckResult) => void
 }
 
 const AlarmsContext = createContext<AlarmsContextValue | null>(null)
@@ -31,6 +33,8 @@ export function AlarmsProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [alarms, setAlarms] = useState<Alarm[]>([])
   const [records, setRecords] = useState<WakeRecord[]>([])
+  const { settings } = useSettings()
+  const vibrate = settings.vibration
 
   // Load saved data once when the app starts.
   useEffect(() => {
@@ -42,11 +46,29 @@ export function AlarmsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Whenever alarms change: save them and tell the phone's alarm system.
+  // (Changing vibration in Settings reschedules them too, because it's part of each alarm.)
   useEffect(() => {
     if (!ready) return
     saveAlarms(alarms)
-    syncAlarms(alarms)
-  }, [alarms, ready])
+    syncAlarms(alarms, { vibrate })
+  }, [alarms, ready, vibrate])
+
+  // "Still up?" checks nobody answered within 30 minutes count as missed.
+  useEffect(() => {
+    if (!ready) return
+    const markMissed = () =>
+      takeMissedWakeChecks().then((missed) => {
+        if (missed.length === 0) return
+        setRecords((current) =>
+          current.map((r) => (missed.includes(r.finishedAt) ? { ...r, wakeCheck: "missed" } : r)),
+        )
+      })
+    markMissed()
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") markMissed()
+    })
+    return () => subscription.remove()
+  }, [ready])
 
   // Whenever wake-ups change: save them on the phone, then send them to the server.
   useEffect(() => {
@@ -68,9 +90,11 @@ export function AlarmsProvider({ children }: { children: ReactNode }) {
       if (state !== "active") return
       warmUpServer()
       syncWakeUps(records, alarms)
+      // Also re-check the phone's alarms: for example after a permission was just allowed.
+      syncAlarms(alarms, { vibrate })
     })
     return () => subscription.remove()
-  }, [records, alarms, ready])
+  }, [records, alarms, ready, vibrate])
 
   const value: AlarmsContextValue = {
     ready,
@@ -87,6 +111,11 @@ export function AlarmsProvider({ children }: { children: ReactNode }) {
     gradeSleep: (finishedAt, grade) =>
       setRecords((current) =>
         current.map((r) => (r.finishedAt === finishedAt ? { ...r, sleep: grade } : r)),
+      ),
+    // Saves how the "Still up?" check went for one wake-up.
+    setWakeCheck: (finishedAt, result) =>
+      setRecords((current) =>
+        current.map((r) => (r.finishedAt === finishedAt ? { ...r, wakeCheck: result } : r)),
       ),
   }
 

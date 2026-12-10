@@ -7,6 +7,7 @@ type Row = {
   task?: string | null
   seconds: number
   sleep?: number | null
+  wakeCheck?: string | null
 }
 
 const average = (values: number[]): number | null =>
@@ -38,6 +39,11 @@ export function buildStats(rows: Row[]) {
 
   return {
     mornings: days.length,
+    // How the "Still up?" checks went (wake-ups without a check don't count).
+    wakeChecks: {
+      passed: rows.filter((r) => r.wakeCheck === "passed").length,
+      missed: rows.filter((r) => r.wakeCheck === "missed").length,
+    },
     wakeUps: rows.length,
     averageSleep: average(graded.slice(-7).map((r) => r.sleep as number)),
     bestStreak,
@@ -53,6 +59,7 @@ export function buildStats(rows: Row[]) {
         task: r.task ?? null,
         seconds: r.seconds,
         sleep: r.sleep ?? null,
+        wakeCheck: r.wakeCheck ?? null,
       })),
   }
 }

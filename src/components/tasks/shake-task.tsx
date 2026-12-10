@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons"
 import * as Haptics from "expo-haptics"
 import { Accelerometer } from "expo-sensors"
 import { useEffect, useRef, useState } from "react"
-import { StyleSheet, Text, View } from "react-native"
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native"
 
 import { Button } from "@/components/ui"
 import { colors, fonts, radius, space } from "@/constants/theme"
@@ -67,12 +67,19 @@ export function ShakeTask({ difficulty, onActivity, onComplete }: TaskProps) {
     if (next >= target) onComplete()
   }
 
+  // With a screen reader, say how far along it is every 10 shakes.
+  useEffect(() => {
+    if (count > 0 && count < target && count % 10 === 0) {
+      AccessibilityInfo.announceForAccessibility(`${count} of ${target} shakes`)
+    }
+  }, [count, target])
+
   const progress = Math.min(count / target, 1)
 
   return (
     <View style={styles.container}>
       <Ionicons name="phone-portrait-outline" size={44} color={ACCENT} />
-      <View style={styles.counter}>
+      <View style={styles.counter} accessible accessibilityLabel={`${count} of ${target} shakes`}>
         <Text style={styles.count}>{count}</Text>
         <Text style={styles.of}>of {target} shakes</Text>
       </View>

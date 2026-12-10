@@ -22,7 +22,9 @@ export function TaskPicker({ value, onChange }: Props) {
             {index > 0 ? <View style={styles.divider} /> : null}
             <Pressable
               accessibilityRole="radio"
-              accessibilityState={{ selected }}
+              accessibilityState={{ checked: selected, selected }}
+              // Without this, screen readers also read the icons as odd symbols.
+              accessibilityLabel={`${task.title}. ${task.description}`}
               onPress={() => {
                 Haptics.selectionAsync()
                 onChange(task.type)

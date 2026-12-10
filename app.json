@@ -8,7 +8,7 @@
     "scheme": "alarmapp",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.giuliaefrem.wakeupalarm",
       "supportsTablet": false
     },
@@ -33,7 +33,7 @@
         {
           "backgroundColor": "#10132B",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 200
         }
       ],
       "@react-native-community/datetimepicker",
@@ -50,12 +50,47 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      [
+        "react-native-alarm-scheduler",
+        {
+          "alarmKitUsageDescription": "Wake-Up Alarm schedules your alarms so they ring even when the app is closed.",
+          "addUseExactAlarmPermission": true
+        }
+      ],
+      [
+        "./plugins/with-alarm-sound",
+        {
+          "source": "./assets/sounds/wakeup-chime.wav",
+          "name": "wakeup_chime"
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              "./node_modules/@expo-google-fonts/sora/300Light/Sora_300Light.ttf",
+              "./node_modules/@expo-google-fonts/sora/600SemiBold/Sora_600SemiBold.ttf"
+            ]
+          }
+        }
+      ],
+      "expo-localization",
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#10132B"
+    "backgroundColor": "#10132B",
+    "extra": {
+      "eas": {
+        "projectId": "781696ac-7fb1-42fe-bbf9-7487908e1c8f"
+      }
+    },
+    "owner": "giulia-efrem"
   }
 }

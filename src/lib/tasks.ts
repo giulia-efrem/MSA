@@ -59,7 +59,7 @@ export const MATH_PROBLEMS: Record<Difficulty, number> = { easy: 2, medium: 3, h
 export const MEMORY_LENGTH: Record<Difficulty, number> = { easy: 4, medium: 5, hard: 7 }
 export const SHAKE_TARGET: Record<Difficulty, number> = { easy: 20, medium: 40, hard: 60 }
 
-// If the person stops making progress for this many seconds, the alarm comes back.
+// If the person stops making progress for this many seconds, they start the task over.
 // Scanning gets longer because you have to walk to the code first.
 export const IDLE_SECONDS: Record<TaskType, number> = {
   math: 30,

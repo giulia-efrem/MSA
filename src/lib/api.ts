@@ -128,7 +128,10 @@ function localDate(d: Date): string {
 // Remembers what each wake-up looked like the last time the server saved it,
 // so only new or changed wake-ups (like a new sleep grade) are sent again.
 const syncedKey = (deviceId: string) => `wake:synced:${deviceId}`
-const fingerprint = (r: WakeRecord) => `${r.seconds}|${r.sleep ?? ""}`
+// (Wake-ups without a check keep the same fingerprint as older versions of the app,
+// so updating the app doesn't send everything again.)
+export const fingerprint = (r: WakeRecord) =>
+  `${r.seconds}|${r.sleep ?? ""}${r.wakeCheck ? `|${r.wakeCheck}` : ""}`
 
 // After "Delete my data", older wake-ups stay on the phone but are never sent again.
 const SYNC_FROM_KEY = "wake:syncFrom"
@@ -142,6 +145,7 @@ function toServer(record: WakeRecord, alarms: Alarm[]) {
     task: record.task ?? alarm?.task ?? null,
     seconds: record.seconds,
     sleep: record.sleep ?? null,
+    wakeCheck: record.wakeCheck ?? null,
   }
 }
 
@@ -215,6 +219,7 @@ export type Stats = {
   bestStreak: number
   averageSeconds: number | null
   lastGrades: { date: string; sleep: number }[]
+  wakeChecks?: { passed: number; missed: number } // older servers don't send this
   recent: {
     finishedAt: string
     date: string
@@ -222,6 +227,7 @@ export type Stats = {
     task: TaskType | null
     seconds: number
     sleep: number | null
+    wakeCheck?: "passed" | "missed" | null
   }[]
 }
 
