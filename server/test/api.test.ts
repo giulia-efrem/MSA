@@ -175,6 +175,38 @@ describe("saving wake-ups", () => {
   })
 })
 
+describe("tasks", () => {
+  it("saves wake-ups with the new Colors task and keeps old Scan ones", async () => {
+    const { token } = await newPhone()
+    const res = await request(app)
+      .put("/api/wakeups")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        wakeUps: [
+          wakeUp({ finishedAt: "2026-12-01T06:00:00.000Z", localDate: "2026-12-01", task: "scan" }),
+          wakeUp({ finishedAt: "2026-12-11T06:00:00.000Z", localDate: "2026-12-11", task: "colors" }),
+          wakeUp({ finishedAt: "2026-12-12T06:00:00.000Z", localDate: "2026-12-12", task: "rainbow" }),
+        ],
+      })
+      .expect(200)
+    assert.equal(res.body.saved, 2)
+    assert.deepEqual(res.body.rejected, [{ index: 2, error: "task is not a known task" }])
+
+    const { body } = await request(app).get("/api/stats").set("Authorization", `Bearer ${token}`).expect(200)
+    assert.deepEqual(
+      body.recent.map((r: { task: string }) => r.task),
+      ["colors", "scan"],
+    )
+  })
+
+  it("the database itself accepts Colors and Scan, and refuses other tasks", async () => {
+    const base = { deviceId: "phone-1", finishedAt: new Date(), localDate: "2026-12-11", seconds: 60 }
+    assert.equal(new WakeUp({ ...base, task: "colors" }).validateSync(), undefined)
+    assert.equal(new WakeUp({ ...base, task: "scan" }).validateSync(), undefined)
+    assert.ok(new WakeUp({ ...base, task: "rainbow" }).validateSync()?.errors.task)
+  })
+})
+
 describe("each phone sees only its own data", () => {
   it("keeps phones apart", async () => {
     const a = await newPhone()

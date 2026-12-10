@@ -43,6 +43,9 @@ describe("onboarding", () => {
 
     expect(screen.getByText("Wake up for real")).toBeTruthy()
     expect(screen.getByText(/no snooze/)).toBeTruthy()
+    // The four tasks, with Colors instead of the old Scan task.
+    for (const task of ["Math", "Memory", "Shake", "Colors"]) expect(screen.getByText(task)).toBeTruthy()
+    expect(screen.queryByText(/Scan|QR/)).toBeNull()
     expect(screen.getByLabelText("Step 1 of 3")).toBeTruthy()
 
     await fireEvent.press(screen.getByText("Next"))

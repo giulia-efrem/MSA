@@ -1,22 +1,11 @@
 import { Ionicons } from "@expo/vector-icons"
 import DateTimePicker from "@react-native-community/datetimepicker"
-import * as Haptics from "expo-haptics"
 import { router, useLocalSearchParams } from "expo-router"
 import { useState } from "react"
-import {
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native"
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { showAlert } from "@/components/alert"
-import { CodeScanner } from "@/components/code-scanner"
 import { PageSheet, Toggle } from "@/components/controls"
 import { DayPicker } from "@/components/day-picker"
 import { Hills, SkyBodies, SkyGradient, Stars } from "@/components/sky"
@@ -70,7 +59,6 @@ export default function AlarmEditorScreen() {
   const [draft, setDraft] = useState<Alarm>(
     () => existing ?? blankAlarm(settings.defaultTask, settings.defaultDifficulty),
   )
-  const [scanning, setScanning] = useState(false)
   const [card, setCard] = useState({ width: 0, height: 0 })
   const coords = useCoords()
 
@@ -85,26 +73,12 @@ export default function AlarmEditorScreen() {
   const update = (changes: Partial<Alarm>) => setDraft((current) => ({ ...current, ...changes }))
   const setTime = (date: Date) => update({ hour: date.getHours(), minute: date.getMinutes() })
 
-  // A scan alarm can only be stopped by its code, so it must have one.
-  function isReady(): boolean {
-    if (draft.task === "scan" && !draft.scanCode) {
-      showAlert(
-        "Register a code first",
-        "Scanning is the only way to stop this alarm, so it needs a code to look for.",
-      )
-      return false
-    }
-    return true
-  }
-
   function save() {
-    if (!isReady()) return
     saveAlarm({ ...draft, enabled: true })
     router.back()
   }
 
   async function testWakeUp() {
-    if (!isReady()) return
     saveAlarm({ ...draft, enabled: true })
     if (IS_PREVIEW) {
       // Expo Go and iPhone: open the ringing screen straight away.
@@ -133,12 +107,6 @@ export default function AlarmEditorScreen() {
         },
       },
     ])
-  }
-
-  function codeScanned(code: string) {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-    update({ scanCode: code })
-    setScanning(false)
   }
 
   return (
@@ -248,30 +216,6 @@ export default function AlarmEditorScreen() {
             <TaskPicker value={draft.task} onChange={(task) => update({ task })} />
           </Section>
 
-          {draft.task === "scan" ? (
-            <Section
-              title="Your code"
-              hint="Stick a QR code somewhere outside your bedroom, or use the barcode on something in your bathroom. Scanning it is the only way to stop this alarm."
-            >
-              {draft.scanCode ? (
-                <View style={styles.codeSaved}>
-                  <Ionicons name="checkmark-circle" size={22} color={colors.leaf} />
-                  <Text style={styles.codeSavedText}>Code saved</Text>
-                  <Pressable onPress={() => setScanning(true)} hitSlop={8} accessibilityRole="button">
-                    <Text style={styles.link}>Replace</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <Button
-                  label="Register a code"
-                  icon="scan-outline"
-                  variant="secondary"
-                  onPress={() => setScanning(true)}
-                />
-              )}
-            </Section>
-          ) : null}
-
           <Section title="Difficulty" hint={difficultyHint(draft.task, draft.difficulty)}>
             <Segmented
               options={DIFFICULTIES}
@@ -299,34 +243,6 @@ export default function AlarmEditorScreen() {
             {existing ? <Button label="Delete alarm" variant="danger" onPress={confirmDelete} /> : null}
           </View>
         </ScrollView>
-
-        <Modal
-          visible={scanning}
-          animationType="slide"
-          presentationStyle="pageSheet"
-          transparent={Platform.OS !== "ios"} // Android draws the sheet itself
-          statusBarTranslucent
-          navigationBarTranslucent
-          onRequestClose={() => setScanning(false)}
-        >
-          <PageSheet>
-            <View style={styles.scanSheet}>
-              <View style={styles.topBar}>
-                <Pressable onPress={() => setScanning(false)} hitSlop={12} accessibilityRole="button">
-                  <Text style={styles.cancel}>Cancel</Text>
-                </Pressable>
-                <Text style={styles.topTitle}>Register a code</Text>
-                <View style={styles.topBarSpacer} />
-              </View>
-              <Text style={styles.scanHint}>
-                Point the camera at the QR code or barcode you want to use.
-              </Text>
-              <View style={styles.scanner}>
-                <CodeScanner onScan={codeScanned} paused={!scanning} />
-              </View>
-            </View>
-          </PageSheet>
-        </Modal>
       </SafeAreaView>
     </PageSheet>
   )
@@ -343,9 +259,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-  },
-  topBarSpacer: {
-    width: 52,
   },
   topTitle: {
     fontFamily: fonts.semibold,
@@ -410,24 +323,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.moon,
   },
-  codeSaved: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    backgroundColor: colors.dusk,
-    borderRadius: radius.md,
-    padding: space.md,
-  },
-  codeSavedText: {
-    flex: 1,
-    fontSize: 16,
-    color: colors.moon,
-  },
-  link: {
-    fontFamily: fonts.semibold,
-    fontSize: 15,
-    color: colors.dawn,
-  },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -449,21 +344,5 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: space.sm,
-  },
-  scanSheet: {
-    flex: 1,
-    backgroundColor: colors.night,
-    paddingBottom: space.xl,
-  },
-  scanHint: {
-    fontSize: 16,
-    lineHeight: 22,
-    color: colors.moon,
-    paddingHorizontal: space.lg,
-    marginBottom: space.md,
-  },
-  scanner: {
-    flex: 1,
-    marginHorizontal: space.lg,
   },
 })

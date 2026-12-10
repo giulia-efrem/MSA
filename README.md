@@ -2,10 +2,11 @@
 
 An alarm clock for students who oversleep. The alarm only stops after you finish a small task:
 
-- **Math**: solve a few sums.
+- **Math**: solve a few sums (easy: + and −, medium: +, − and ×, hard: two steps with × and ÷).
 - **Memory**: repeat a pattern of lit tiles.
 - **Shake**: shake the phone a number of times.
-- **Scan**: scan a QR code or barcode you registered somewhere outside your bedroom.
+- **Colors**: a color word, like PINK, is written in a different ink color: tap the color of the
+  ink, not the word (5, 8 or 10 rounds; on hard, some rounds say "Tap the word" instead).
 
 There's no snooze: the alarm keeps ringing, loud and vibrating, until the task is done. If you stop
 halfway, you start the task over. Five minutes after you finish, a
@@ -140,6 +141,7 @@ src/app/                 screens (Expo Router: every file is a screen)
   settings.tsx           settings; privacy.tsx: the privacy page
   stats.tsx              Your mornings (data from the server)
 src/components/          shared pieces: the sky, the tasks, buttons, pickers
+  tasks/                 the four wake-up tasks: math, memory, shake, colors
   alert.tsx, controls.tsx, time-wheel.tsx
                          the iPhone's dialog, switch, spinner, sheet and time wheel, drawn for Android
 src/lib/                 everything that isn't a screen
@@ -148,6 +150,9 @@ src/lib/                 everything that isn't a screen
   use-alarm-launch.ts    opens the right screen when an alarm rings
   use-ring.ts            the ringing session: task, "start over if you stop" timer
   alarms-context.tsx     alarms and wake-ups, saved on the phone
+  tasks.ts               the tasks, their difficulty settings and hints
+  math-problems.ts       the sums for Math; stroop.ts: the rounds for Colors
+  migrations.ts          brings data saved by older versions up to date
   api.ts                 talks to the server
   time.ts, clock.ts      next ring, streaks, 12 or 24 hour times
 plugins/                 config plugins (copies the alarm sound into the Android app)

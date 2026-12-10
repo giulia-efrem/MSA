@@ -5,10 +5,9 @@ import helmet from "helmet"
 
 import { registerDevice, requireDevice } from "./auth.js"
 import { databaseReady } from "./db.js"
-import { Device, WakeUp } from "./models.js"
+import { Device, TASKS, WakeUp } from "./models.js"
 import { buildStats } from "./stats.js"
 
-const TASKS = ["math", "memory", "shake", "scan"]
 const WAKE_CHECKS = ["passed", "missed"]
 const MAX_BATCH = 100 // most wake-ups accepted in one request
 

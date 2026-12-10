@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import Constants from "expo-constants"
 
 import { formatTime } from "./time"
-import type { Alarm, TaskType, WakeRecord } from "./types"
+import type { Alarm, RecordedTask, WakeRecord } from "./types"
 
 // Everything that talks to our own backend (the server folder) lives here.
 // The phone keeps working without it: wake-ups are saved on the phone first,
@@ -224,7 +224,7 @@ export type Stats = {
     finishedAt: string
     date: string
     alarmTime: string | null
-    task: TaskType | null
+    task: RecordedTask | null // older wake-ups can still say "scan"
     seconds: number
     sleep: number | null
     wakeCheck?: "passed" | "missed" | null

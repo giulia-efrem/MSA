@@ -44,14 +44,6 @@
         }
       ],
       [
-        "expo-camera",
-        {
-          "cameraPermission": "The camera scans the code you chose to stop your alarm.",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
-        }
-      ],
-      [
         "react-native-alarm-scheduler",
         {
           "alarmKitUsageDescription": "Wake-Up Alarm schedules your alarms so they ring even when the app is closed.",

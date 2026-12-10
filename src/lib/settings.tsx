@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 
+import { migrateSettings } from "./migrations"
 import type { Settings } from "./types"
 
 // Your preferences (Settings screen), saved on the phone so they survive restarts.
@@ -17,8 +18,16 @@ const KEY = "wake:settings"
 export async function loadSettings(): Promise<Settings> {
   try {
     const raw = await AsyncStorage.getItem(KEY)
+    if (!raw) return DEFAULT_SETTINGS
     // Spread over the defaults, so settings added in a later version get a sensible value.
-    return raw ? { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) } : DEFAULT_SETTINGS
+    const saved = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) }
+    const settings = migrateSettings(saved)
+    // An older version saved a task that no longer exists: save the new one. (If saving fails,
+    // the same fix simply runs again next time.)
+    if (settings.defaultTask !== saved.defaultTask) {
+      await AsyncStorage.setItem(KEY, JSON.stringify(settings)).catch(() => {})
+    }
+    return settings
   } catch {
     return DEFAULT_SETTINGS
   }

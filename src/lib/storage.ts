@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
 
+import { migrateAlarm, type SavedAlarm } from "./migrations"
 import type { Alarm, WakeRecord } from "./types"
 
 // Everything is saved on the phone itself, so the app works without internet.
@@ -25,7 +26,14 @@ async function write(key: string, value: unknown): Promise<void> {
   }
 }
 
-export const loadAlarms = () => read<Alarm[]>(ALARMS_KEY, [])
+// Alarms saved by an older version are brought up to date (see migrations.ts), and saved
+// again if that changed anything.
+export async function loadAlarms(): Promise<Alarm[]> {
+  const saved = await read<SavedAlarm[]>(ALARMS_KEY, [])
+  const alarms = saved.map(migrateAlarm)
+  if (alarms.some((alarm, i) => alarm !== saved[i])) await write(ALARMS_KEY, alarms)
+  return alarms
+}
 export const saveAlarms = (alarms: Alarm[]) => write(ALARMS_KEY, alarms)
 
 export const loadRecords = () => read<WakeRecord[]>(RECORDS_KEY, [])

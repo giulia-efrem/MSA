@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
 
 import type { AlarmKind } from "./alarm-service"
+import { migrateTask } from "./migrations"
 import type { TaskType } from "./types"
 
 // The alarm that is ringing right now, saved on the phone. If the app is closed in the middle
@@ -22,7 +23,10 @@ const KEY = "wake:session"
 export async function loadSession(): Promise<RingSession | null> {
   try {
     const raw = await AsyncStorage.getItem(KEY)
-    return raw ? (JSON.parse(raw) as RingSession) : null
+    if (!raw) return null
+    const saved = JSON.parse(raw) as RingSession
+    // An alarm that was ringing with the removed Scan task carries on with Colors.
+    return { ...saved, task: migrateTask(saved.task) }
   } catch {
     return null
   }

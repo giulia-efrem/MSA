@@ -16,9 +16,9 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import { ColorsTask } from "@/components/tasks/colors-task"
 import { MathTask } from "@/components/tasks/math-task"
 import { MemoryTask } from "@/components/tasks/memory-task"
-import { ScanTask } from "@/components/tasks/scan-task"
 import { ShakeTask } from "@/components/tasks/shake-task"
 import { Hills, Moon, SkyGradient, Stars, Sun } from "@/components/sky"
 import { Button } from "@/components/ui"
@@ -62,7 +62,7 @@ export default function RingScreen() {
   const [rise] = useState(() => new Animated.Value(0))
 
   // Which task, the "start over if you stop" timer, and the phone's real alarm (use-ring.ts).
-  // An impossible task (like scanning without a code) has already switched to math here.
+  // An impossible task (like Shake on a phone without a motion sensor) has already switched to math here.
   const ring = useRing({ alarm, alarmId: id, kind: isTest ? "test" : "alarm" })
   const { phase, setPhase, task, ringing } = ring
   const { vibration } = useSettings().settings
@@ -331,13 +331,8 @@ export default function RingScreen() {
           {task === "shake" ? (
             <ShakeTask difficulty={alarm.difficulty} onActivity={markActivity} onComplete={finish} />
           ) : null}
-          {task === "scan" && alarm.scanCode ? (
-            <ScanTask
-              code={alarm.scanCode}
-              difficulty={alarm.difficulty}
-              onActivity={markActivity}
-              onComplete={finish}
-            />
+          {task === "colors" ? (
+            <ColorsTask difficulty={alarm.difficulty} onActivity={markActivity} onComplete={finish} />
           ) : null}
         </View>
       </SafeAreaView>
