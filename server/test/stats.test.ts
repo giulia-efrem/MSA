@@ -62,4 +62,16 @@ describe("checkWakeUp", () => {
     assert.match(checkWakeUp({ ...good, sleep: 0 }) ?? "", /sleep/)
     assert.match(checkWakeUp({ ...good, wakeCheck: true }) ?? "", /wakeCheck/)
   })
+
+  it("accepts every task, the new Colors task and the old Scan task too", () => {
+    for (const task of ["math", "memory", "shake", "colors", "scan"]) {
+      assert.equal(checkWakeUp({ ...good, task }), null, task)
+    }
+  })
+
+  it("refuses unknown tasks", () => {
+    assert.match(checkWakeUp({ ...good, task: "dance" }) ?? "", /task/)
+    assert.match(checkWakeUp({ ...good, task: "Colors" }) ?? "", /task/) // names are lowercase
+    assert.match(checkWakeUp({ ...good, task: 3 }) ?? "", /task/)
+  })
 })

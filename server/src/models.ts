@@ -19,6 +19,10 @@ const deviceSchema = new Schema(
 // Stored in the "devices" collection.
 export const Device = model("Device", deviceSchema)
 
+// The wake-up tasks a wake-up can name. "colors" is new (December 2026). "scan" was removed
+// from the app at the same time, but stays valid so wake-ups saved with it before keep working.
+export const TASKS = ["math", "memory", "shake", "colors", "scan"]
+
 // One document per wake-up, from every phone.
 const wakeUpSchema = new Schema(
   {
@@ -26,7 +30,7 @@ const wakeUpSchema = new Schema(
     finishedAt: { type: Date, required: true }, // when the task was finished
     localDate: { type: String, required: true }, // that day on the phone's calendar, like 2026-11-24
     alarmTime: { type: String, default: null }, // the time the alarm was set for, like 07:00
-    task: { type: String, enum: ["math", "memory", "shake", "scan"], default: null },
+    task: { type: String, enum: TASKS, default: null },
     seconds: { type: Number, required: true, min: 0 }, // how long the task took
     sleep: { type: Number, min: 1, max: 10, default: null }, // the 1 to 10 sleep grade
     // The "Still up?" check 5 minutes later: answered ("passed"), not answered in time
