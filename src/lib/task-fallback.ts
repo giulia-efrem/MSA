@@ -1,4 +1,3 @@
-import { Camera } from "expo-camera"
 import { Accelerometer } from "expo-sensors"
 
 import type { Alarm, TaskType } from "./types"
@@ -10,18 +9,7 @@ export type ResolvedTask = { task: TaskType; note: string | null }
 
 export const SWITCH_AFTER_MS = 10 * 60 * 1000 // after 10 minutes of ringing, offer "Switch to Math"
 
-export async function resolveTask(alarm: Pick<Alarm, "task" | "scanCode">): Promise<ResolvedTask> {
-  if (alarm.task === "scan") {
-    if (!alarm.scanCode) return { task: "math", note: "No code is saved for this alarm, so it’s math today." }
-    try {
-      const permission = await Camera.getCameraPermissionsAsync()
-      if (!permission.granted) {
-        return { task: "math", note: "The camera isn’t allowed, so it’s math today." }
-      }
-    } catch {
-      return { task: "math", note: "The camera isn’t available, so it’s math today." }
-    }
-  }
+export async function resolveTask(alarm: Pick<Alarm, "task">): Promise<ResolvedTask> {
   if (alarm.task === "shake") {
     let available = false
     try {

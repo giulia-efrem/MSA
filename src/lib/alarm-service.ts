@@ -46,11 +46,6 @@ export const CHECK_RING_MINUTES = 30 // an unanswered "Still up?" check stops ri
 
 export type ScheduleOptions = { vibrate?: boolean }
 
-// The task the alarm will really use: a scan alarm without a code falls back to math.
-function plannedTask(alarm: Alarm) {
-  return taskInfo(alarm.task === "scan" && !alarm.scanCode ? "math" : alarm.task)
-}
-
 // Turns an app alarm into what the alarm library needs.
 export function nativeAlarmInput(
   alarm: Alarm,
@@ -76,7 +71,7 @@ export function nativeAlarmInput(
       metadata: { appAlarmId: alarm.id, kind },
     },
     android: {
-      alertBody: isCheck ? "One quick question to prove you’re up" : `Task: ${plannedTask(alarm).title}`,
+      alertBody: isCheck ? "One quick question to prove you’re up" : `Task: ${taskInfo(alarm.task).title}`,
       soundName: SOUND,
       vibrate,
       // 0 = ring until the app says the task is done. The check gives up after 30 minutes.
@@ -93,7 +88,7 @@ export function alarmFingerprint(alarm: Alarm, { vibrate = true }: ScheduleOptio
     alarm.minute,
     toIsoWeekdays(alarm.days),
     alarm.label,
-    plannedTask(alarm).type,
+    alarm.task,
     vibrate,
     SOUND_VERSION,
   ])

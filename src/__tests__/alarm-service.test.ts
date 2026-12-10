@@ -155,9 +155,9 @@ describe("syncAlarms in the Android app", () => {
     warn.mockRestore()
   })
 
-  it("falls back to Math for a scan alarm without a code", async () => {
-    await service.syncAlarms([alarm({ task: "scan" })])
-    expect(phone.alarms.get("alarm-a1")?.android).toEqual(expect.objectContaining({ alertBody: "Task: Math" }))
+  it("names the task on the ringing screen", async () => {
+    await service.syncAlarms([alarm({ task: "colors" })])
+    expect(phone.alarms.get("alarm-a1")?.android).toEqual(expect.objectContaining({ alertBody: "Task: Colors" }))
   })
 
   it("runs syncs one after another and ends with the newest list", async () => {

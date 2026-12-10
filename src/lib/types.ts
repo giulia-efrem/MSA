@@ -1,4 +1,8 @@
-export type TaskType = "math" | "memory" | "shake" | "scan"
+export type TaskType = "math" | "memory" | "shake" | "colors"
+
+// The task saved with a wake-up. Wake-ups from older versions of the app can still say "scan"
+// (the Scan a code task was removed in December 2026); they stay as they were.
+export type RecordedTask = TaskType | "scan"
 
 export type Difficulty = "easy" | "medium" | "hard"
 
@@ -11,7 +15,6 @@ export type Alarm = {
   enabled: boolean
   task: TaskType
   difficulty: Difficulty
-  scanCode?: string // the QR code or barcode that stops this alarm
   wakeCheck: boolean // ask again a few minutes later if you're still up
 }
 
@@ -21,7 +24,7 @@ export type WakeRecord = {
   seconds: number // time from the alarm starting to the task being done
   sleep?: number // how you graded your sleep, 1 to 10 (empty if you skipped it)
   alarmTime?: string // the time the alarm was set for, like "07:00", kept even if the alarm is deleted
-  task?: TaskType // the task that stopped it
+  task?: RecordedTask // the task that stopped it
   wakeCheck?: WakeCheckResult // how the "Still up?" check 5 minutes later went (empty if there was none)
 }
 

@@ -25,7 +25,7 @@ import {
   syncWakeUps,
   type Stats,
 } from "@/lib/api"
-import { taskInfo } from "@/lib/tasks"
+import { recordedTaskInfo } from "@/lib/tasks"
 import { displayTimeText, formatDuration } from "@/lib/time"
 
 // "Your mornings": everything here comes from the backend's database.
@@ -270,7 +270,7 @@ export default function StatsScreen() {
               <Text style={styles.sectionTitle}>Recent wake-ups</Text>
               <View style={styles.list}>
                 {stats.recent.map((r, i) => {
-                  const task = r.task ? taskInfo(r.task) : null
+                  const task = r.task ? recordedTaskInfo(r.task) : null
                   return (
                     <View key={r.finishedAt} style={[styles.row, i > 0 && styles.rowDivider]}>
                       <View

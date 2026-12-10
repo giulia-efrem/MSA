@@ -8,11 +8,11 @@ import { colors, fonts, radius, space } from "@/constants/theme"
 // The privacy page, in the app. The same text is in docs/PRIVACY.md: change both together.
 
 const ON_PHONE = [
-  "Your alarms: time, days, label, task, difficulty, and the code you scan for the Scan task.",
+  "Your alarms: time, days, label, task and difficulty.",
   "Your settings.",
   "Your location, if you allow it. It is used on the phone to work out sunrise and sunset.",
-  "Camera: the Scan task looks at the camera live to read a code. No photo is taken or saved.",
   "Motion sensor: only read while the Shake task is on screen.",
+  "Camera: not used. The app never asks for it.",
 ]
 
 const ON_SERVER = [
@@ -40,9 +40,9 @@ export default function PrivacyScreen() {
           <Text style={styles.text}>One entry per wake-up, for “Your mornings”:</Text>
           <Bullets items={ON_SERVER} />
           <Text style={styles.text}>
-            That’s all. No name, email, phone number, location, alarm labels or scan codes. Each
-            phone gets a random id and a secret key; only that key can read or change the phone’s
-            data, and every connection is encrypted.
+            That’s all. No name, email, phone number, location or alarm labels. Each phone
+            gets a random id and a secret key; only that key can read or change the phone’s data,
+            and every connection is encrypted.
           </Text>
         </Block>
 

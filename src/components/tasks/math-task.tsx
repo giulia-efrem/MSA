@@ -4,39 +4,16 @@ import { useState } from "react"
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native"
 
 import { colors, fonts, radius, space } from "@/constants/theme"
+import { makeProblems, spokenSum } from "@/lib/math-problems"
 import { MATH_PROBLEMS } from "@/lib/tasks"
-import type { Difficulty, TaskProps } from "@/lib/types"
-
-type Problem = { text: string; answer: number }
-
-const random = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min
-
-function makeProblem(difficulty: Difficulty): Problem {
-  if (difficulty === "easy") {
-    const a = random(12, 49)
-    const b = random(3, 9)
-    return { text: `${a} + ${b}`, answer: a + b }
-  }
-  if (difficulty === "medium") {
-    const a = random(23, 89)
-    const b = random(14, 59)
-    return { text: `${a} + ${b}`, answer: a + b }
-  }
-  const a = random(6, 14)
-  const b = random(3, 9)
-  const c = random(11, 49)
-  return { text: `${a} × ${b} + ${c}`, answer: a * b + c }
-}
-
-// "12 × 4 + 7" read out as "12 times 4 plus 7".
-const spoken = (text: string) => text.replace("×", "times").replace(/\+/g, "plus")
+import type { TaskProps } from "@/lib/types"
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "delete", "0", "check"]
 
 // `count` overrides how many sums to solve (the "Still up?" check asks just one).
 export function MathTask({ difficulty, onActivity, onComplete, count }: TaskProps & { count?: number }) {
   const [problems] = useState(() =>
-    Array.from({ length: count ?? MATH_PROBLEMS[difficulty] }, () => makeProblem(difficulty)),
+    makeProblems(difficulty, count ?? MATH_PROBLEMS[difficulty]),
   )
   const [index, setIndex] = useState(0)
   const [input, setInput] = useState("")
@@ -69,7 +46,7 @@ export function MathTask({ difficulty, onActivity, onComplete, count }: TaskProp
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       if (index === problems.length - 1) return onComplete()
       AccessibilityInfo.announceForAccessibility(
-        `Correct. Sum ${index + 2} of ${problems.length}: ${spoken(problems[index + 1].text)}`,
+        `Correct. Sum ${index + 2} of ${problems.length}: ${spokenSum(problems[index + 1].text)}`,
       )
       setIndex(index + 1)
       setInput("")
@@ -92,7 +69,13 @@ export function MathTask({ difficulty, onActivity, onComplete, count }: TaskProp
       </View>
 
       <View style={styles.problemArea}>
-        <Text style={styles.problem} accessibilityLabel={`What is ${spoken(problem.text)}?`}>
+        {/* Two-step sums are long: on a narrow phone the text shrinks instead of wrapping. */}
+        <Text
+          style={styles.problem}
+          accessibilityLabel={`What is ${spokenSum(problem.text)}?`}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
           {problem.text}
         </Text>
         <Animated.View
