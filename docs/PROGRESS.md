@@ -891,3 +891,146 @@ Screenshots are in `docs/screenshots/` (29 to 35).
   above were done, Claude Code stopped the emulator once more because the laptop was low on
   memory. I didn't start it again; start it yourself from Android Studio when you need it (the
   app with these changes stays installed, and it remembers Bucharest for a week).
+
+---
+
+# Round 3: better wake-up tasks (branch `better-tasks`)
+
+## 2026-12-10 · Branch and rules
+
+- Started from the latest `main` (`git checkout main`, `git pull`: already up to date at
+  `0e9b205`, the merge of pull request #1), then made the branch `better-tasks`.
+- Same rules as `FINISH-PLAN.md` section 0: no questions, never push to `main`, never touch
+  `server/.env`, no `npm audit fix` of any kind. (`npm` prints its usual "run npm audit fix"
+  advice after every install; I ignored it.)
+- `package-lock.json` had one uncommitted line on `main` (`"hasInstallScript": true`, written by
+  `npm install` because of the `postinstall` script). It's correct, so it's part of this branch.
+
+## 2026-12-10 · The Colors task (replaces "Scan a code")
+
+**What it is:** a "Stroop test". The screen shows a color word, like **PINK**, written in a
+different ink color, like blue. You tap the color of the **ink** (blue), not the word. Your brain
+reads the word automatically, so it takes real attention: a good wake-up task.
+
+- Easy: 5 rounds. Medium: 8 rounds. Hard: 10 rounds, and each round says either **"Tap the ink
+  color"** or **"Tap the word"**, mixed at random (half and half). Easy and medium always ask for
+  the ink.
+- A wrong tap shakes the task, vibrates (the same "error" buzz as a wrong sum), shows "Not quite,
+  back one round" and takes you back one round (never below round 1). Every round is new: the
+  word and the ink both change from one round to the next, so you can see something happened.
+- Like the other tasks: Sora font, the progress bars at the top (like Math), a light buzz on each
+  right tap and a "success" buzz at the end, `onActivity` on **every** tap (right or wrong, so
+  thinking hard doesn't count as stopping), and 30 seconds before you start over (`IDLE_SECONDS`,
+  the same as Math). Icon: `color-palette-outline`. The task's own color is the light blue that
+  Scan had.
+- **TalkBack:** the word area reads "Tap the ink color. The word Pink, in blue ink." Each button
+  reads its color name. After every tap it announces what happened and the next round, for
+  example "Correct. Round 3 of 8. Tap the ink color. The word Yellow, in purple ink." or
+  "Not quite, back one round. Round 2 of 8. ...". The progress reads "Round 3 of 8".
+- The instruction has a small icon (a paint drop for "ink color", a letter for "word") and the
+  important word is underlined, so on hard you can tell the two kinds of rounds apart quickly.
+
+**The four colors, and how I picked them.** Yellow `#FFD552` (the sun), Blue `#8DD9FF` (the
+morning sky), Purple `#A87FFF` (the dusk) and Pink `#FF729E` (the sunrise). No red and no green.
+I wrote a small script that simulates the three kinds of color blindness (red-blind, green-blind,
+blue-blind; the "Machado 2009" model) and measures how different two colors look (the "CIEDE2000"
+color difference). It tried thousands of shades in these four color families and kept the set
+whose closest pair is still the most different. Result: even for the hardest pair (blue and
+purple, for green-blind people) the difference is about 17, where 10 is already easy to see.
+I also compared other sets: with orange in it, orange and yellow look almost the same for
+red-blind and green-blind people, so there's no orange. All four have a contrast of 6:1 or more
+on the dark background, and the dark button text has the same on each button.
+Each button is filled with its color **and** has the color's name written on it.
+
+Files: `src/components/tasks/colors-task.tsx` (the screen), `src/lib/stroop.ts` (the colors and
+the rounds, no screen code, so it's easy to test), `src/lib/tasks.ts` (5/8/10 rounds, hint, icon).
+
+## 2026-12-10 · Scan removed completely
+
+- Deleted: the Scan task (`scan-task.tsx`), the camera scanner (`code-scanner.tsx`), the "Your
+  code" section and the "Register a code" sheet in the alarm editor, and the rule "a scan alarm
+  needs a code before you can save it".
+- The fallback rules (`task-fallback.ts`) no longer mention Scan: only Shake on a phone without a
+  motion sensor switches to Math now. "Switch to Math" after 10 minutes still works for every task.
+- `expo-camera` uninstalled (`npm uninstall expo-camera`), and its plugin removed from `app.json`.
+  The app no longer asks for the camera: after `npx expo prebuild --clean` the Android manifest
+  has no `CAMERA` (and no `RECORD_AUDIO`) permission any more.
+- Privacy page (in the app) and `docs/PRIVACY.md`: the camera bullets and "scan codes" are gone;
+  both now say "Camera: not used. The app never asks for it." README: Colors instead of Scan in
+  the task list, and the new files in "Project structure". The welcome screens list the tasks
+  from `TASKS`, so they show Colors by themselves (the onboarding test now checks that).
+- **Left on purpose:** the README lines about scanning the QR code that `npm start` shows. That's
+  how Expo Go opens the app on a phone, not the Scan task.
+
+**Migration (old data on a phone).** `src/lib/migrations.ts`, used when the app loads its data:
+- Saved **alarms** with the task "scan" become "colors" (same time, days, label, difficulty), and
+  the scanned code is thrown away. The fixed list is saved right away. If nothing needs fixing,
+  nothing is written.
+- **Settings** with the default task "scan" become "colors" (and are saved).
+- An alarm that was **ringing** with Scan while the app got updated carries on with Colors.
+- **Wake-ups** keep "scan": they really happened with that task. "Your mornings" shows them as
+  "Scan a code" with a QR icon in grey (before, an unknown task would have shown as Math).
+- Because the task is part of each alarm's "fingerprint", a migrated alarm is scheduled again,
+  so the lock screen says "Task: Colors" instead of "Task: Scan a code".
+- Tests: `src/__tests__/migrations.test.ts` (8 tests).
+
+## 2026-12-10 · Server: "colors" is a valid task
+
+- `server/src/models.ts` has the list of tasks once (`TASKS`: math, memory, shake, colors, scan),
+  and both the request check (`app.ts`) and the database model use it, so they can't disagree.
+  "scan" stays valid, so old wake-ups can still be sent again (for example after a new sleep grade).
+- 4 new server tests (26 in total): the check accepts all five tasks, refuses unknown ones (also
+  "Colors" with a capital C), the API saves a "colors" and a "scan" wake-up and refuses "rainbow",
+  and the database model itself accepts "colors" and "scan".
+- Server version 1.1.0 → 1.2.0.
+- **Important:** the online server (Render) deploys from `main`, so until this branch is merged it
+  refuses wake-ups with "colors". The app treats a refused wake-up as "sent" (retrying can't fix a
+  really broken one), so a Colors wake-up done with the new app **before** the new server is live
+  never reaches "Your mornings". That's why `docs/GIULIA-TODO.md` says to share the new APK only
+  after merging and after Render shows the new deploy as **Live**.
+
+## 2026-12-10 · Math: more kinds of sums
+
+Still 2 sums on easy, 3 on medium and 3 on hard. Every answer is a whole number above 0 (the
+keypad has no minus key), at most 3 digits.
+- **Easy:** one + and one − sum, in random order (like `34 + 8`, `52 − 7`).
+- **Medium:** one +, one − and one × sum (like `47 + 36`, `63 − 28`, `7 × 8`).
+- **Hard:** two-step sums: a × or ÷ first, then + or − (like `12 × 7 − 15`, `96 ÷ 8 + 23`). The
+  three sums always have at least one × and one ÷. Divisions always come out exact.
+  Because the × or ÷ is always first, working left to right gives the same answer as "× and ÷
+  first", so nobody gets it wrong because of the order of operations.
+- The minus is the real minus sign (−), as wide as +. A long hard sum shrinks a little on a narrow
+  phone instead of breaking onto two lines.
+- **"Still up?"** is still one easy sum (now + or −).
+- Hints in the editor and settings: "2 sums with + and −", "3 sums with +, − and ×",
+  "3 two-step sums with × and ÷".
+- **TalkBack** reads "What is 12 times 7 minus 15?" and "96 divided by 8 plus 23" (before, a
+  second × wasn't read as "times").
+- The sums are made in `src/lib/math-problems.ts`. Tests: `math-problems.test.ts` makes 300 sets
+  of sums per difficulty and checks every answer by working it out, the kinds per difficulty, the
+  exact divisions, the spoken text and the hints; `math-task.test.tsx` solves the task on the
+  keypad at every difficulty, checks a wrong answer keeps the same sum, and the "Still up?" sum.
+
+## 2026-12-10 · Checks and the React Native patch
+
+- `npx expo-doctor` said Expo now expects `react-native` 0.88.2 (we had 0.88.1). Last round I left
+  it "to do later as its own step, then build and test again". This round rebuilds and re-tests the
+  native app anyway, so I did it now: `npx expo install --fix` → `react-native` 0.88.2. Then
+  expo-doctor: **20 of 20**.
+- `npx tsc --noEmit`: no errors. `npx expo lint`: no problems.
+- App tests: **120 passed** in 12 files (87 before; Scan tests removed, 33 new tests for Colors,
+  Math, the migration and onboarding).
+- Server: `npm run typecheck`, `npm run build` OK, **26 tests passed** (22 before).
+- Commits: `78b59b0` (server), `d0a29e0` (app).
+
+## 2026-12-10 · Local release build: stopped (laptop out of memory)
+
+- `npx expo prebuild -p android --clean --no-install` regenerated `android/` without the camera
+  plugin (`package.json` unchanged). The manifest has no `CAMERA` permission any more.
+- Then `gradlew --no-daemon app:assembleRelease -PreactNativeArchitectures=x86_64` (only the
+  emulator's processor type). After about 785 build steps, while compiling React Native's C++
+  code, Claude Code stopped the build because the laptop was critically low on memory (about
+  4 GB free of 16 GB at the start; Discord, Chrome and VS Code were open). There was no build
+  error. I didn't restart it on my own: that needs your OK, ideally with Discord and Chrome
+  closed first. The emulator wasn't started, so the emulator tests, the screenshots and the cloud
+  build are still to do.
