@@ -49,8 +49,11 @@ Better wake-up tasks. Full diary in `docs/PROGRESS.md` ("Round 3").
 Until then the online server refuses Colors wake-ups.
 
 **Tested:** 120 app tests, 26 server tests, types, lint, expo-doctor 20/20.
-Emulator test (Colors and Math at all three difficulties, a full alarm with the screen locked
-using Colors): **not done yet**, the local build was stopped because the laptop ran out of memory.
+On the Android emulator with a local release build, the screen locked before every ring:
+Colors at easy, medium and hard (a wrong tap went back one round each time, hard mixed
+"Tap the word" and "Tap the ink color"), Math at easy, medium and hard, and a real 9:18 PM alarm
+with Colors plus the "Still up?" check (one easy sum). Screenshots 36 to 51 in `docs/screenshots/`.
+The APK no longer asks for the camera.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

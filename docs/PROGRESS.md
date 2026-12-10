@@ -1034,3 +1034,63 @@ keypad has no minus key), at most 3 digits.
   error. I didn't restart it on my own: that needs your OK, ideally with Discord and Chrome
   closed first. The emulator wasn't started, so the emulator tests, the screenshots and the cloud
   build are still to do.
+
+## 2026-12-10 · Local release build: second try, finished
+
+- You closed Discord and Chrome, so I started the build again, this time with
+  `--max-workers=2` (fewer things compiled at the same time, so less memory needed):
+  **BUILD SUCCESSFUL in 4 min 23 s**. The APK is 41 MB (emulator processor only).
+- The APK's permission list (checked with Android's `aapt2` tool) has **no `CAMERA`** any more.
+- The emulator still had the cloud build (EAS) installed, which is signed with a different key,
+  so Android refused to install over it. As you said, I uninstalled it first, then installed
+  the new APK. (That also wiped the emulator's saved alarms, so the "scan → colors" migration
+  could only be tested by the unit tests, not on the emulator. Step 5 of `GIULIA-TODO.md` asks
+  you to check it on your phone.)
+
+## 2026-12-10 · Emulator test: Colors and Math at every difficulty, a real locked alarm
+
+All tests on the release build, with the screen locked before every ring. Screenshots 36 to 51
+in `docs/screenshots/`.
+
+- **Welcome screen** lists Math, Memory, Shake and **Colors** (no Scan, no QR code) (36).
+- **Colors Easy:** the editor says "5 rounds, tap the ink color" (37). Locked phone →
+  "Task: Colors" on the ringing screen (38) → the task (39). 5 rounds. A wrong tap on purpose at
+  round 3: the screen shook, "Not quite, back one round" appeared and the progress went back to
+  round 2 (40). Done after 5 right rounds, then the "You're up" screen.
+- **Colors Medium:** "8 rounds, tap the ink color". 8 rounds, a wrong tap at round 4 went back to
+  round 3 (41: round 6). Done in 30 s.
+- **Colors Hard:** "10 rounds, tap the ink color or the word, as it says" (42). The rounds mixed
+  "Tap the word" (with the **Aa** icon) and "Tap the ink color" (with the paint bucket icon), as
+  planned (43). A wrong tap at round 5 went back to round 4. Done after 10 rounds.
+- **Math Easy:** "2 sums with + and −" (44). Sums: 58 − 4 (45), 30 + 6. No minus key on the
+  keypad.
+- **Math Medium:** "3 sums with +, − and ×". Sums: 9 × 7 (46), 78 − 56, 83 + 17: one of each.
+- **Math Hard:** "3 two-step sums with × and ÷" (47). Sums: 72 ÷ 8 + 16 (48), 11 × 8 + 32,
+  91 ÷ 7 − 5. The divisions are exact, every answer is a whole positive number, and the longest
+  sum fits on one line.
+- **What TalkBack says** (read from the phone's accessibility events): for example "Correct.
+  Round 2 of 10. Tap the word. The word Purple, in blue ink." and "Correct. Sum 2 of 3: 11 times
+  8 plus 32". The buttons are read as "Yellow", "Blue", "Purple", "Pink".
+- **A real alarm, not a test:** I set the alarm to 9:18 PM (Colors Medium, "Still up?" on), saved
+  it and locked the screen. It rang at 9:18 over the lock screen with "Task: Colors" (49).
+  8 rounds, done. Five minutes later "Still up?" rang on the locked phone (50) with **one easy
+  sum**, 33 − 3 (51). Answered → "Still up. Nice."
+- **A note about my test tool:** the first time, the task said "You stopped, so you start over".
+  That was my fault, not the app's: the tool I used to read the screen waits until the screen
+  stops changing, and the task screen changes every second (the countdown), so each read took
+  about 10 s and the 30 s ran out. I switched to reading what TalkBack announces, which is
+  instant. The app did the right thing.
+
+**One thing I saw on the stats screen (expected, not a bug in the new code):** "Recent
+wake-ups" shows the Math wake-ups but **not the Colors ones**. The server on Render still runs the
+old code, which says "task is not a known task" for "colors". The app doesn't resend a wake-up the
+server refused (resending can't fix an invalid one), so these test wake-ups from the emulator are
+never saved. That's exactly why `GIULIA-TODO.md` says: merge first, wait until Render shows the
+new deploy as **Live**, and only then share the new APK. After that, Colors wake-ups are saved
+(the server tests check it).
+
+## 2026-12-10 · All checks again
+
+- `npx tsc --noEmit`: no errors. `npx expo lint`: no problems.
+- App tests: **120 passed**. Server: typecheck and build OK, **26 tests passed**.
+- `npx expo-doctor`: **20 of 20 checks passed**.
